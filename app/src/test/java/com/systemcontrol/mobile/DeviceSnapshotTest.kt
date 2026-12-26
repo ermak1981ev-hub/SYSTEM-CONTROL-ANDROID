@@ -176,4 +176,19 @@ class DeviceSnapshotTest {
         assertEquals(305_000L, restored.last().timestampMs)
     }
 
+
+    @Test fun batteryPercentPrefersBatteryManagerCapacityOverBroadcastWhenTheyDisagree() {
+        assertEquals(88, resolveBatteryPercent(67, 88))
+    }
+
+    @Test fun batteryPercentFallsBackToValidBroadcastWhenCapacityIsUnavailable() {
+        assertEquals(67, resolveBatteryPercent(67, Int.MIN_VALUE))
+        assertEquals(67, resolveBatteryPercent(67, -1))
+    }
+
+    @Test fun batteryPercentRejectsInvalidValuesFromBothSources() {
+        assertNull(resolveBatteryPercent(101, 120))
+        assertNull(resolveBatteryPercent(-1, Int.MIN_VALUE))
+    }
+
 }
