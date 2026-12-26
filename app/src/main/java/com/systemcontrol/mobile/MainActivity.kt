@@ -288,6 +288,8 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                     AppSection.CLEAN -> {
+                        val candidates = cleanupFiles.value
+                        val selectedBytes = selectedCleanupBytes(candidates, selectedCleanupUris.value)
                         Text("Сканирование только выбранной тобой папки. Системные и личные данные вне неё не затрагиваются.",
                             color = Muted, style = MaterialTheme.typography.bodyMedium)
                         MetricCard("СВОБОДНО В ХРАНИЛИЩЕ", formatBytes(data.availableStorageBytes),
@@ -297,9 +299,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
                         ) { Text("Выбрать папку для проверки") }
                         Text(cleanupMessage.value, color = Turquoise, style = MaterialTheme.typography.bodySmall)
-                        if (cleanupFiles.value.isNotEmpty()) {
-                            val candidates = cleanupFiles.value
-                            val selectedBytes = selectedCleanupBytes(candidates, selectedCleanupUris.value)
+                        if (candidates.isNotEmpty()) {
                             MetricCard("НАЙДЕНО ФАЙЛОВ", candidates.size.toString(),
                                 "Отмечено: ${selectedCleanupUris.value.size} · объём: ${formatBytes(selectedBytes)}",
                                 Modifier.fillMaxWidth())
