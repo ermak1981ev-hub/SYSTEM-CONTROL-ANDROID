@@ -12,7 +12,8 @@ data class DeviceSnapshot(
     val totalStorageBytes: Long,
     val availableStorageBytes: Long,
     val totalRamBytes: Long,
-    val availableRamBytes: Long
+    val availableRamBytes: Long,
+    val cpuUsagePercent: Int?
 )
 
 fun percent(part: Long, total: Long): Int? {
@@ -33,4 +34,35 @@ fun usedPercent(total: Long, available: Long): Int? {
     if (total <= 0L) return null
     val used = (total - available.coerceIn(0L, total)).coerceIn(0L, total)
     return percent(used, total)
+}
+
+data class CpuTimes(val user: Long, val nice: Long, val system: Long, val idle: Long)
+
+fun parseCpuStatLine(line: String): CpuTimes? {
+    val fields = line.trim().split(Regex("\\s+"))
+    if (fields.firstOrNull() != "cpu" || fields.size < 5) return null
+    return try {
+        val values = fields.drop(1).take(8).map { it.toLong() }
+        CpuTimes(
+            user = values[0],
+            nice = values[1],
+            system = values[2] + (values.getOrNull(4) ?: 0L) +
+                (values.getOrNull(5) ?: 0L) + (values.getOrNull(6) ?: 0L),
+            idle = values[3] + (values.getOrNull(7) ?: 0L)
+        )
+    } catch (_: NumberFormatException) {
+        null
+    }
+}
+
+fun cpuUsagePercent(previous: CpuTimes?, current: CpuTimes): Int? {
+    if (previous == null) return null
+    val totalBefore = previous.user + previous.nice + previous.system + previous.idle
+    val totalAfter = current.user + current.nice + current.system + current.idle
+    val totalDelta = totalAfter - totalBefore
+    val idleDelta = current.idle - previous.idle
+    if (totalDelta <= 0L || idleDelta < 0L) return null
+    val busyDelta = (totalDelta - idleDelta).coerceIn(0L, totalDelta)
+    return ((busyDelta.toDouble() / totalDelta.toDouble()) * 100.0)
+        .toInt().coerceIn(0, 100)
 }
