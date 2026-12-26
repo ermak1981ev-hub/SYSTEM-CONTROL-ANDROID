@@ -116,6 +116,12 @@ private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
                 MetricCard("АККУМУЛЯТОР", data.batteryPercent?.let { "$it%" } ?: "Нет данных", data.batteryStatus, Modifier.weight(1f))
                 MetricCard("ANDROID", data.androidVersion, "SDK ${data.sdkInt}", Modifier.weight(1f))
             }
+            MetricCard("СКОРОСТЬ РАЗРЯДА",
+                data.batteryDrainPercentPerHour?.let { String.format(java.util.Locale.US, "%.2f%%/ч", it) } ?: "Накопление данных",
+                data.batteryDrainPercentPerHour?.let { rate ->
+                    val hours = data.batteryPercent?.div(rate)
+                    if (hours != null && hours.isFinite()) "Расчётное время до 0%: около " + String.format(java.util.Locale.US, "%.1f ч", hours) else "Измеряется по изменению заряда"
+                } ?: "Нужны интервальные измерения не менее минуты", Modifier.fillMaxWidth())
             MetricCard("НАГРУЗКА ПРОЦЕССОРА", data.cpuUsagePercent?.let { "$it%" } ?: "Сбор данных…",
                 "Общая загрузка CPU · обновление каждые 15 секунд", Modifier.fillMaxWidth())
             MetricCard("ОПЕРАТИВНАЯ ПАМЯТЬ",
