@@ -185,16 +185,28 @@ fun decodeBatteryHistory(
 ): List<BatteryHistorySample> {
     if (encoded.isBlank() || maxSamples <= 0) return emptyList()
     val parsed = encoded.lineSequence().mapNotNull { line ->
-        val fields = line.split(",", limit = 4)
-        if (fields.size != 4) return@mapNotNull null
-        val timestamp = fields[0].toLongOrNull()?.takeIf { it > 0L }
+        // Parse the four CSV fields by comma positions so trailing empty
+        // sensor fields are preserved on every Kotlin/JVM version.
+        val firstComma = line.indexOf(',')
+        if (firstComma < 0) return@mapNotNull null
+        val secondComma = line.indexOf(',', firstComma + 1)
+        if (secondComma < 0) return@mapNotNull null
+        val thirdComma = line.indexOf(',', secondComma + 1)
+        if (thirdComma < 0 || line.indexOf(',', thirdComma + 1) >= 0) {
+            return@mapNotNull null
+        }
+
+        val timestamp = line.substring(0, firstComma).toLongOrNull()
+            ?.takeIf { it > 0L } ?: return@mapNotNull null
+        val level = line.substring(firstComma + 1, secondComma).toIntOrNull()
+            ?.takeIf { it in 0..100 } ?: return@mapNotNull null
+        val currentText = line.substring(secondComma + 1, thirdComma)
+        val voltageText = line.substring(thirdComma + 1)
+        val current = if (currentText.isBlank()) null else currentText.toIntOrNull()
             ?: return@mapNotNull null
-        val level = fields[1].toIntOrNull()?.takeIf { it in 0..100 }
+        val voltage = if (voltageText.isBlank()) null else voltageText.toIntOrNull()
             ?: return@mapNotNull null
-        val current = fields[2].takeIf { it.isNotBlank() }?.toIntOrNull()
-            ?: if (fields[2].isBlank()) null else return@mapNotNull null
-        val voltage = fields[3].takeIf { it.isNotBlank() }?.toIntOrNull()
-            ?: if (fields[3].isBlank()) null else return@mapNotNull null
+
         BatteryHistorySample(timestamp, level, current, voltage)
     }.toList()
 
