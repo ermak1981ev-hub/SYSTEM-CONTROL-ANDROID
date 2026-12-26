@@ -80,14 +80,8 @@ class MainActivity : ComponentActivity() {
         val memoryInfo = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
         val currentCpuTimes = readCpuTimes()
-        val cpuUsage = cpuUsagePercent(previousCpuTimes, currentCpuTimes ?: return DeviceSnapshot(
-            Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(), Build.VERSION.RELEASE.orEmpty(),
-            Build.VERSION.SDK_INT, pct, status,
-            if (temp >= 0) temp / 10f else null,
-            if (voltage > 0) voltage / 1000f else null,
-            stat.totalBytes, stat.availableBytes, memoryInfo.totalMem, memoryInfo.availMem, null
-        ))
-        previousCpuTimes = currentCpuTimes
+        val cpuUsage = currentCpuTimes?.let { cpuUsagePercent(previousCpuTimes, it) }
+        if (currentCpuTimes != null) previousCpuTimes = currentCpuTimes
         return DeviceSnapshot(
             Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(), Build.VERSION.RELEASE.orEmpty(),
             Build.VERSION.SDK_INT, pct, status,
