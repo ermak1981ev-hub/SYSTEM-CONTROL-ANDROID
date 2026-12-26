@@ -36,6 +36,13 @@ class CleanupScannerTest {
         assertFalse(isSafeCleanupSelection(candidates, emptySet()))
     }
 
+    @Test fun cleanupCandidatesKeepFilesWhenProviderHasNoTimestamp() {
+        val results = listOf(
+            CleanupFile("provider-file.dat", "content://provider", 64L, false, 0L)
+        )
+        assertEquals(listOf("provider-file.dat"), cleanupCandidates(results, nowMs = 1_000L).map { it.name })
+    }
+
     @Test fun cleanupCandidatesDoNotIncludeFutureDatedFiles() {
         val results = listOf(
             CleanupFile("future.tmp", "content://future", 20L, false, 2_000L),
