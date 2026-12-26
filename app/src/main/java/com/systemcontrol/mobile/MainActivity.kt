@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -343,7 +344,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                                             AsyncImage(
                                                 model = Uri.parse(file.uri),
                                                 contentDescription = "Предпросмотр ${file.name}",
-                                                modifier = Modifier.height(54.dp).clip(RoundedCornerShape(8.dp)),
+                                                modifier = Modifier.height(54.dp).width(72.dp).clip(RoundedCornerShape(8.dp)),
                                                 contentScale = ContentScale.Crop
                                             )
                                         } else {
