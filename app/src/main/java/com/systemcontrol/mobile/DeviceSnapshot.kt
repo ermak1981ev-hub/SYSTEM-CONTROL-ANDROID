@@ -115,3 +115,43 @@ fun batteryPowerMilliWatts(currentMicroAmps: Int?, voltageMilliVolts: Int?): Dou
     ) return null
     return kotlin.math.abs(currentMicroAmps.toDouble() * voltageMilliVolts.toDouble() / 1_000_000.0)
 }
+
+
+data class BatteryHistorySample(
+    val elapsedRealtimeMs: Long,
+    val levelPercent: Int,
+    val currentMicroAmps: Int?,
+    val voltageMilliVolts: Int?
+)
+
+enum class BatteryDrainStatus { NORMAL, HIGH_DRAIN, CHARGING }
+
+data class BatteryDrainAnalysis(
+    val ratePercentPerHour: Double,
+    val status: BatteryDrainStatus
+)
+
+fun analyzeBatteryDrain(
+    samples: List<BatteryHistorySample>,
+    highDrainThresholdPercentPerHour: Double = 5.0
+): BatteryDrainAnalysis? {
+    if (samples.size < 3) return null
+    if (samples.any { it.levelPercent !in 0..100 }) return null
+    if (samples.zipWithNext().any { (a, b) -> b.elapsedRealtimeMs <= a.elapsedRealtimeMs }) return null
+
+    val first = samples.first()
+    val last = samples.last()
+    val elapsed = last.elapsedRealtimeMs - first.elapsedRealtimeMs
+    if (elapsed < 300_000L) return null
+
+    val change = last.levelPercent - first.levelPercent
+    if (change > 0) return BatteryDrainAnalysis(0.0, BatteryDrainStatus.CHARGING)
+
+    val rate = -change.toDouble() * 3_600_000.0 / elapsed.toDouble()
+    val status = if (rate > highDrainThresholdPercentPerHour) {
+        BatteryDrainStatus.HIGH_DRAIN
+    } else {
+        BatteryDrainStatus.NORMAL
+    }
+    return BatteryDrainAnalysis(rate, status)
+}
