@@ -7,6 +7,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StatFs
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ private val Turquoise = Color(0xFF36D6CF)
 private val Muted = Color(0xFF9CB2C5)
 
 class MainActivity : ComponentActivity() {
+    private var previousCpuTimes: CpuTimes? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -77,14 +79,29 @@ class MainActivity : ComponentActivity() {
         val stat = StatFs(android.os.Environment.getDataDirectory().path)
         val memoryInfo = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
+        val currentCpuTimes = readCpuTimes()
+        val cpuUsage = cpuUsagePercent(previousCpuTimes, currentCpuTimes ?: return DeviceSnapshot(
+            Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(), Build.VERSION.RELEASE.orEmpty(),
+            Build.VERSION.SDK_INT, pct, status,
+            if (temp >= 0) temp / 10f else null,
+            if (voltage > 0) voltage / 1000f else null,
+            stat.totalBytes, stat.availableBytes, memoryInfo.totalMem, memoryInfo.availMem, null
+        ))
+        previousCpuTimes = currentCpuTimes
         return DeviceSnapshot(
             Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(), Build.VERSION.RELEASE.orEmpty(),
             Build.VERSION.SDK_INT, pct, status,
             if (temp >= 0) temp / 10f else null,
             if (voltage > 0) voltage / 1000f else null,
             stat.totalBytes, stat.availableBytes,
-            memoryInfo.totalMem, memoryInfo.availMem
+            memoryInfo.totalMem, memoryInfo.availMem, cpuUsage
         )
+    }
+
+    private fun readCpuTimes(): CpuTimes? = try {
+        parseCpuStatLine(File("/proc/stat").useLines { it.first() })
+    } catch (_: Exception) {
+        null
     }
 }
 
@@ -103,6 +120,8 @@ private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
                 MetricCard("АККУМУЛЯТОР", data.batteryPercent?.let { "$it%" } ?: "Нет данных", data.batteryStatus, Modifier.weight(1f))
                 MetricCard("ANDROID", data.androidVersion, "SDK ${data.sdkInt}", Modifier.weight(1f))
             }
+            MetricCard("НАГРУЗКА ПРОЦЕССОРА", data.cpuUsagePercent?.let { "$it%" } ?: "Сбор данных…",
+                "Общая загрузка CPU · обновление каждые 15 секунд", Modifier.fillMaxWidth())
             MetricCard("ОПЕРАТИВНАЯ ПАМЯТЬ",
                 "${formatBytes(data.totalRamBytes - data.availableRamBytes)} занято",
                 "Всего ${formatBytes(data.totalRamBytes)} · свободно ${formatBytes(data.availableRamBytes)} · занято ${usedPercent(data.totalRamBytes, data.availableRamBytes)?.let { "$it%" } ?: "нет данных"}",
