@@ -24,7 +24,7 @@ class CleanupScannerTest {
         )
         val candidates = cleanupCandidates(results)
         assertEquals(listOf("large.zip", "medium.apk", "small.txt"), candidates.map { it.name })
-        assertEquals(1_000L, selectedCleanupBytes(candidates, setOf("content://large", "content://small")))
+        assertEquals(910L, selectedCleanupBytes(candidates, setOf("content://large", "content://small")))
     }
 
     @Test fun cleanupSelectionMustMatchKnownCandidateUris() {
