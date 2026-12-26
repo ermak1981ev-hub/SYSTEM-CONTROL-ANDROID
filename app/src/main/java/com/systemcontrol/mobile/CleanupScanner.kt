@@ -8,11 +8,11 @@ data class CleanupFile(
     val lastModifiedMs: Long
 )
 
-/** Only concrete, non-empty files with a valid, non-future modification time are offered. */
+/** Only concrete, non-empty files with a available, non-future modification time are offered. */
 fun cleanupCandidates(files: List<CleanupFile>, nowMs: Long = System.currentTimeMillis()): List<CleanupFile> =
     files.asSequence()
         .filter { !it.isDirectory && (it.sizeBytes ?: 0L) > 0L }
-        .filter { it.lastModifiedMs in 1L..nowMs }
+        .filter { it.lastModifiedMs == 0L || it.lastModifiedMs in 1L..nowMs }
         .sortedByDescending { it.sizeBytes ?: 0L }
         .toList()
 
