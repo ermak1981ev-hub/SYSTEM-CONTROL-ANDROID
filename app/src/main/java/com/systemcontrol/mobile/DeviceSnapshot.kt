@@ -1,5 +1,13 @@
 package com.systemcontrol.mobile
 
+enum class AppSection(val title: String) {
+    HOME("Главная"),
+    CLEAN("Очистка"),
+    BOOST("Ускорение"),
+    BATTERY("Батарея"),
+    TOOLS("Инструменты")
+}
+
 data class DeviceSnapshot(
     val manufacturer: String,
     val model: String,
