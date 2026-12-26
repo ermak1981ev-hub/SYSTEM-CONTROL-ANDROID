@@ -127,7 +127,7 @@ class DeviceSnapshotTest {
             "2000,89,,",
             "3000,101,-300000,3900",
             "4000,88,-250000,3850"
-        ).joinToString("\\n")
+        ).joinToString("\n")
         assertEquals(
             listOf(
                 BatteryHistorySample(2_000L, 89, null, null),
@@ -144,7 +144,7 @@ class DeviceSnapshotTest {
         val restored = decodeBatteryHistory(encodeBatteryHistory(samples))
         assertEquals(300, restored.size)
         assertEquals(6_000L, restored.first().timestampMs)
-        assertEquals(305_000L, restored.last().elapsedRealtimeMs)
+        assertEquals(305_000L, restored.last().timestampMs)
     }
 
 }
