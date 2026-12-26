@@ -139,15 +139,35 @@ fun analyzeBatteryDrain(
     if (samples.any { it.levelPercent !in 0..100 }) return null
     if (samples.zipWithNext().any { (a, b) -> b.timestampMs <= a.timestampMs }) return null
 
-    val first = samples.first()
-    val last = samples.last()
-    val elapsed = last.timestampMs - first.timestampMs
+    val elapsed = samples.last().timestampMs - samples.first().timestampMs
     if (elapsed < 300_000L) return null
 
-    val change = last.levelPercent - first.levelPercent
-    if (change > 0) return BatteryDrainAnalysis(0.0, BatteryDrainStatus.CHARGING)
+    // Theil-Sen trend: median of pairwise slopes. A single noisy battery
+    // percentage reading has much less influence than it does on endpoint math.
+    val slopes = ArrayList<Double>(samples.size * (samples.size - 1) / 2)
+    for (i in 0 until samples.lastIndex) {
+        val earlier = samples[i]
+        for (j in i + 1 until samples.size) {
+            val later = samples[j]
+            val deltaMs = later.timestampMs - earlier.timestampMs
+            val deltaHours = deltaMs / 3_600_000.0
+            slopes += (later.levelPercent - earlier.levelPercent) / deltaHours
+        }
+    }
+    if (slopes.isEmpty()) return null
+    slopes.sort()
+    val middle = slopes.size / 2
+    val trend = if (slopes.size % 2 == 0) {
+        (slopes[middle - 1] + slopes[middle]) / 2.0
+    } else {
+        slopes[middle]
+    }
 
-    val rate = -change.toDouble() * 3_600_000.0 / elapsed.toDouble()
+    if (trend > 0.0) {
+        return BatteryDrainAnalysis(0.0, BatteryDrainStatus.CHARGING)
+    }
+
+    val rate = -trend
     val status = if (rate > highDrainThresholdPercentPerHour) {
         BatteryDrainStatus.HIGH_DRAIN
     } else {
