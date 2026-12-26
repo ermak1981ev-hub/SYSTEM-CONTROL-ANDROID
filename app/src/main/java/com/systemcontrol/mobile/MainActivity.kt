@@ -93,7 +93,10 @@ class MainActivity : ComponentActivity() {
         val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        val pct = if (level >= 0 && scale > 0) level * 100 / scale else null
+        val batteryManager = getSystemService(BATTERY_SERVICE) as BatteryManager
+        val broadcastPercent = if (level >= 0 && scale > 0) level * 100 / scale else null
+        val capacityPercent = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val pct = resolveBatteryPercent(broadcastPercent, capacityPercent)
         val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
             BatteryManager.BATTERY_STATUS_CHARGING -> "Заряжается"
             BatteryManager.BATTERY_STATUS_FULL -> "Заряжен"
@@ -103,7 +106,6 @@ class MainActivity : ComponentActivity() {
         }
         val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
-        val batteryManager = getSystemService(BATTERY_SERVICE) as BatteryManager
         val currentRaw = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
         val chargeRaw = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
         val currentMicroAmps = currentRaw.takeUnless { it == Int.MIN_VALUE }
