@@ -10,7 +10,9 @@ data class DeviceSnapshot(
     val batteryTemperatureC: Float?,
     val batteryVoltageV: Float?,
     val totalStorageBytes: Long,
-    val availableStorageBytes: Long
+    val availableStorageBytes: Long,
+    val totalRamBytes: Long,
+    val availableRamBytes: Long
 )
 
 fun percent(part: Long, total: Long): Int? {
@@ -25,4 +27,10 @@ fun formatBytes(bytes: Long): String {
     var unit = 0
     while (value >= 1024.0 && unit < units.lastIndex) { value /= 1024.0; unit++ }
     return String.format(java.util.Locale("ru", "RU"), "%.1f %s", value, units[unit])
+}
+
+fun usedPercent(total: Long, available: Long): Int? {
+    if (total <= 0L) return null
+    val used = (total - available.coerceIn(0L, total)).coerceIn(0L, total)
+    return percent(used, total)
 }
