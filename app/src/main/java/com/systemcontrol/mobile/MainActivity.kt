@@ -7,6 +7,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StatFs
+import android.os.SystemClock
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,6 +46,7 @@ private val Muted = Color(0xFF9CB2C5)
 
 class MainActivity : ComponentActivity() {
     private var previousCpuTimes: CpuTimes? = null
+    private var batteryBaseline: BatteryDrainSample? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -78,6 +80,24 @@ class MainActivity : ComponentActivity() {
         }
         val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+        val batteryManager = getSystemService(BATTERY_SERVICE) as BatteryManager
+        val currentRaw = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        val chargeRaw = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        val currentMicroAmps = currentRaw.takeUnless { it == Int.MIN_VALUE }
+        val chargeCounterMicroAh = chargeRaw.takeUnless { it == Int.MIN_VALUE || it <= 0 }
+        val health = batteryHealthLabel(intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1)
+        val batterySample = pct?.let { BatteryDrainSample(it, SystemClock.elapsedRealtime()) }
+        val batteryDrainRate = if (status == "Разряжается" && batterySample != null) {
+            val rate = batteryDrainPercentPerHour(batteryBaseline, batterySample)
+            val baseline = batteryBaseline
+            if (baseline == null || batterySample.levelPercent > baseline.levelPercent ||
+                batterySample.elapsedRealtimeMs - baseline.elapsedRealtimeMs >= 300_000L
+            ) batteryBaseline = batterySample
+            rate
+        } else {
+            batteryBaseline = batterySample
+            null
+        }
         val stat = StatFs(android.os.Environment.getDataDirectory().path)
         val memoryInfo = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
@@ -90,7 +110,8 @@ class MainActivity : ComponentActivity() {
             if (temp >= 0) temp / 10f else null,
             if (voltage > 0) voltage / 1000f else null,
             stat.totalBytes, stat.availableBytes,
-            memoryInfo.totalMem, memoryInfo.availMem, cpuUsage
+            memoryInfo.totalMem, memoryInfo.availMem, cpuUsage, batteryDrainRate,
+            currentMicroAmps, chargeCounterMicroAh, health
         )
     }
 
@@ -116,6 +137,9 @@ private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
                 MetricCard("АККУМУЛЯТОР", data.batteryPercent?.let { "$it%" } ?: "Нет данных", data.batteryStatus, Modifier.weight(1f))
                 MetricCard("ANDROID", data.androidVersion, "SDK ${data.sdkInt}", Modifier.weight(1f))
             }
+            MetricCard("СОСТОЯНИЕ БАТАРЕИ", data.batteryHealth,
+                "Ток: ${formatBatteryCurrent(data.batteryCurrentMicroAmps)} · Остаточная ёмкость: ${formatChargeCounter(data.batteryChargeCounterMicroAh)}",
+                Modifier.fillMaxWidth())
             MetricCard("СКОРОСТЬ РАЗРЯДА",
                 data.batteryDrainPercentPerHour?.let { String.format(java.util.Locale.US, "%.2f%%/ч", it) } ?: "Накопление данных",
                 data.batteryDrainPercentPerHour?.let { rate ->
@@ -135,7 +159,7 @@ private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
                 "Напряжение: ${data.batteryVoltageV?.let { String.format(java.util.Locale.US, "%.2f В", it) } ?: "нет данных"}", Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
             Text("Диагностика системы", color = Turquoise, style = MaterialTheme.typography.titleMedium)
-            Text("Показатели обновляются автоматически каждые 15 секунд. Кнопка позволяет запустить проверку вручную. Доступ к закрытым данным других приложений Android не предоставляет.",
+            Text("Показатели обновляются автоматически каждые 15 секунд. Ток, счётчик заряда и состояние батареи зависят от поддержки датчиков устройством. Скорость разряда является приблизительной оценкой по изменению процента заряда.",
                 color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
