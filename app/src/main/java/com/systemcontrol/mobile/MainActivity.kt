@@ -1,0 +1,109 @@
+package com.systemcontrol.mobile
+
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.StatFs
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Navy = Color(0xFF071321)
+private val Panel = Color(0xFF102438)
+private val Turquoise = Color(0xFF36D6CF)
+private val Muted = Color(0xFF9CB2C5)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(
+                background = Navy, surface = Panel, primary = Turquoise,
+                onBackground = Color.White, onSurface = Color.White
+            )) {
+                val snapshot = remember { readSnapshot() }
+                Dashboard(snapshot)
+            }
+        }
+    }
+
+    private fun readSnapshot(): DeviceSnapshot {
+        val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val pct = if (level >= 0 && scale > 0) level * 100 / scale else null
+        val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> "Заряжается"
+            BatteryManager.BATTERY_STATUS_FULL -> "Заряжен"
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Разряжается"
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Не заряжается"
+            else -> "Нет данных"
+        }
+        val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+        val stat = StatFs(android.os.Environment.getDataDirectory().path)
+        return DeviceSnapshot(
+            Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(), Build.VERSION.RELEASE.orEmpty(),
+            Build.VERSION.SDK_INT, pct, status,
+            if (temp >= 0) temp / 10f else null,
+            if (voltage > 0) voltage / 1000f else null,
+            stat.totalBytes, stat.availableBytes
+        )
+    }
+}
+
+@Composable
+private fun Dashboard(data: DeviceSnapshot) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("SYSTEM CONTROL", color = Turquoise, fontSize = 13.sp, letterSpacing = 3.sp)
+            Text("Состояние устройства", style = MaterialTheme.typography.headlineMedium)
+            Text("${data.manufacturer} ${data.model}", color = Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricCard("АККУМУЛЯТОР", data.batteryPercent?.let { "$it%" } ?: "Нет данных", data.batteryStatus, Modifier.weight(1f))
+                MetricCard("ANDROID", data.androidVersion, "SDK ${data.sdkInt}", Modifier.weight(1f))
+            }
+            MetricCard("ПАМЯТЬ УСТРОЙСТВА", "${formatBytes(data.availableStorageBytes)} свободно",
+                "Всего ${formatBytes(data.totalStorageBytes)} · занято ${percent(data.totalStorageBytes - data.availableStorageBytes, data.totalStorageBytes) ?: 0}%", Modifier.fillMaxWidth())
+            MetricCard("ТЕМПЕРАТУРА БАТАРЕИ",
+                data.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "Нет данных",
+                "Напряжение: ${data.batteryVoltageV?.let { String.format(java.util.Locale.US, "%.2f В", it) } ?: "нет данных"}", Modifier.fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
+            Text("Первичная диагностика", color = Turquoise, style = MaterialTheme.typography.titleMedium)
+            Text("Показаны данные, которые Android предоставляет приложению. Расширенные проверки будут добавляться поэтапно.",
+                color = Muted, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, detail: String, modifier: Modifier = Modifier) {
+    Column(modifier.background(Panel, RoundedCornerShape(18.dp)).padding(16.dp)) {
+        Text(title, color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(value, color = Color.White, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(4.dp))
+        Text(detail, color = Turquoise, style = MaterialTheme.typography.bodySmall)
+    }
+}
