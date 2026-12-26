@@ -17,7 +17,8 @@ data class DeviceSnapshot(
     val batteryDrainPercentPerHour: Double?,
     val batteryCurrentMicroAmps: Int?,
     val batteryChargeCounterMicroAh: Int?,
-    val batteryHealth: String
+    val batteryHealth: String,
+    val batteryPowerMilliWatts: Double?
 )
 
 fun percent(part: Long, total: Long): Int? {
@@ -106,4 +107,11 @@ fun batteryHealthLabel(health: Int): String = when (health) {
     6 -> "Сбой датчика"
     7 -> "Переохлаждение"
     else -> "Неизвестно"
+}
+
+fun batteryPowerMilliWatts(currentMicroAmps: Int?, voltageMilliVolts: Int?): Double? {
+    if (currentMicroAmps == null || currentMicroAmps == Int.MIN_VALUE ||
+        voltageMilliVolts == null || voltageMilliVolts <= 0
+    ) return null
+    return kotlin.math.abs(currentMicroAmps.toDouble() * voltageMilliVolts.toDouble() / 1_000_000.0)
 }
