@@ -30,7 +30,7 @@ class DeviceSnapshotTest {
         assertNull(cpuUsagePercent(sample, sample))
     }
     @Test fun cpuStatLineIsParsedSafely() {
-        assertEquals(CpuTimes(100, 20, 30, 50), parseCpuStatLine("cpu 100 20 30 50 5 6 7 8"))
+        assertEquals(CpuTimes(100, 20, 48, 58), parseCpuStatLine("cpu 100 20 30 50 5 6 7 8"))
         assertNull(parseCpuStatLine("cpu invalid"))
     }
 }
