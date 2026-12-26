@@ -86,6 +86,16 @@ fun batteryDrainPercentPerHour(
     return drop.toDouble() * 3_600_000.0 / elapsed.toDouble()
 }
 
+
+/**
+ * Prefer Android's dedicated BatteryManager capacity property when available.
+ * Fall back to the sticky battery broadcast only when the property is invalid.
+ */
+fun resolveBatteryPercent(broadcastPercent: Int?, capacityPercent: Int): Int? {
+    if (capacityPercent in 0..100) return capacityPercent
+    return broadcastPercent?.takeIf { it in 0..100 }
+}
+
 fun formatBatteryCurrent(microAmps: Int?): String {
     if (microAmps == null || microAmps == Int.MIN_VALUE) return "Недоступно"
     val milliamps = microAmps / 1000.0
