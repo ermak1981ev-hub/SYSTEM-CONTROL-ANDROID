@@ -166,7 +166,7 @@ fun encodeBatteryHistory(
     maxSamples: Int = 300
 ): String {
     require(maxSamples > 0) { "maxSamples must be positive" }
-    return samples.asSequence()
+    return samples
         .filter { it.timestampMs > 0L && it.levelPercent in 0..100 }
         .takeLast(maxSamples)
         .joinToString("\\n") { sample ->
