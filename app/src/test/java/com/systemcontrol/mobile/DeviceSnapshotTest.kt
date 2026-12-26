@@ -130,6 +130,7 @@ class DeviceSnapshotTest {
         ).joinToString("\n")
         assertEquals(
             listOf(
+                BatteryHistorySample(1_000L, 90, -300_000, 3_900),
                 BatteryHistorySample(2_000L, 89, null, null),
                 BatteryHistorySample(4_000L, 88, -250_000, 3_850)
             ),
