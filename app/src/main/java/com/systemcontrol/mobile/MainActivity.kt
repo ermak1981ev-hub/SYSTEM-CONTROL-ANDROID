@@ -1,5 +1,6 @@
 package com.systemcontrol.mobile
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -18,16 +19,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102438)
@@ -42,8 +48,14 @@ class MainActivity : ComponentActivity() {
                 background = Navy, surface = Panel, primary = Turquoise,
                 onBackground = Color.White, onSurface = Color.White
             )) {
-                val snapshot = remember { readSnapshot() }
-                Dashboard(snapshot)
+                val snapshot = remember { mutableStateOf(readSnapshot()) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(15_000)
+                        snapshot.value = readSnapshot()
+                    }
+                }
+                Dashboard(snapshot.value) { snapshot.value = readSnapshot() }
             }
         }
     }
@@ -63,35 +75,46 @@ class MainActivity : ComponentActivity() {
         val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
         val stat = StatFs(android.os.Environment.getDataDirectory().path)
+        val memoryInfo = ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
         return DeviceSnapshot(
             Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(), Build.VERSION.RELEASE.orEmpty(),
             Build.VERSION.SDK_INT, pct, status,
             if (temp >= 0) temp / 10f else null,
             if (voltage > 0) voltage / 1000f else null,
-            stat.totalBytes, stat.availableBytes
+            stat.totalBytes, stat.availableBytes,
+            memoryInfo.totalMem, memoryInfo.availMem
         )
     }
 }
 
 @Composable
-private fun Dashboard(data: DeviceSnapshot) {
+private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("SYSTEM CONTROL", color = Turquoise, fontSize = 13.sp, letterSpacing = 3.sp)
             Text("Состояние устройства", style = MaterialTheme.typography.headlineMedium)
             Text("${data.manufacturer} ${data.model}", color = Muted)
+            Button(
+                onClick = onRefresh,
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Turquoise)
+            ) { Text("Обновить показатели") }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricCard("АККУМУЛЯТОР", data.batteryPercent?.let { "$it%" } ?: "Нет данных", data.batteryStatus, Modifier.weight(1f))
                 MetricCard("ANDROID", data.androidVersion, "SDK ${data.sdkInt}", Modifier.weight(1f))
             }
+            MetricCard("ОПЕРАТИВНАЯ ПАМЯТЬ",
+                "${formatBytes(data.totalRamBytes - data.availableRamBytes)} занято",
+                "Всего ${formatBytes(data.totalRamBytes)} · свободно ${formatBytes(data.availableRamBytes)} · занято ${usedPercent(data.totalRamBytes, data.availableRamBytes)?.let { "$it%" } ?: "нет данных"}",
+                Modifier.fillMaxWidth())
             MetricCard("ПАМЯТЬ УСТРОЙСТВА", "${formatBytes(data.availableStorageBytes)} свободно",
-                "Всего ${formatBytes(data.totalStorageBytes)} · занято ${percent(data.totalStorageBytes - data.availableStorageBytes, data.totalStorageBytes) ?: 0}%", Modifier.fillMaxWidth())
+                "Всего ${formatBytes(data.totalStorageBytes)} · занято ${usedPercent(data.totalStorageBytes, data.availableStorageBytes)?.let { "$it%" } ?: "нет данных"}", Modifier.fillMaxWidth())
             MetricCard("ТЕМПЕРАТУРА БАТАРЕИ",
                 data.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "Нет данных",
                 "Напряжение: ${data.batteryVoltageV?.let { String.format(java.util.Locale.US, "%.2f В", it) } ?: "нет данных"}", Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
-            Text("Первичная диагностика", color = Turquoise, style = MaterialTheme.typography.titleMedium)
-            Text("Показаны данные, которые Android предоставляет приложению. Расширенные проверки будут добавляться поэтапно.",
+            Text("Диагностика системы", color = Turquoise, style = MaterialTheme.typography.titleMedium)
+            Text("Показатели обновляются автоматически каждые 15 секунд. Кнопка позволяет запустить проверку вручную. Доступ к закрытым данным других приложений Android не предоставляет.",
                 color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
