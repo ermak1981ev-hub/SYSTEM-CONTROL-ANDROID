@@ -19,4 +19,18 @@ class DeviceSnapshotTest {
         assertEquals(0, usedPercent(8_000, 9_000))
     }
     @Test fun memoryUsageRejectsUnknownTotal() { assertNull(usedPercent(0, 0)) }
+    @Test fun cpuUsageIsCalculatedFromCounterDeltas() {
+        val before = CpuTimes(100, 20, 30, 50)
+        val after = CpuTimes(150, 30, 40, 80)
+        assertEquals(70, cpuUsagePercent(before, after))
+    }
+    @Test fun cpuUsageRejectsMissingOrUnchangedSamples() {
+        val sample = CpuTimes(100, 20, 30, 50)
+        assertNull(cpuUsagePercent(null, sample))
+        assertNull(cpuUsagePercent(sample, sample))
+    }
+    @Test fun cpuStatLineIsParsedSafely() {
+        assertEquals(CpuTimes(100, 20, 30, 50), parseCpuStatLine("cpu 100 20 30 50 5 6 7 8"))
+        assertNull(parseCpuStatLine("cpu invalid"))
+    }
 }
