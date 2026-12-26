@@ -29,6 +29,15 @@ class DeviceSnapshotTest {
         assertNull(cpuUsagePercent(null, sample))
         assertNull(cpuUsagePercent(sample, sample))
     }
+    @Test fun batteryDrainRateUsesElapsedTimeAndOnlyReportsDischarge() {
+        val before = BatteryDrainSample(80, 0L)
+        val after = BatteryDrainSample(78, 3_600_000L)
+        assertEquals(2.0, batteryDrainPercentPerHour(before, after)!!, 0.001)
+    }
+    @Test fun batteryDrainRateRejectsShortIntervalsAndCharging() {
+        assertNull(batteryDrainPercentPerHour(BatteryDrainSample(80, 0L), BatteryDrainSample(79, 30_000L)))
+        assertNull(batteryDrainPercentPerHour(BatteryDrainSample(78, 0L), BatteryDrainSample(80, 3_600_000L)))
+    }
     @Test fun cpuStatLineIsParsedSafely() {
         assertEquals(CpuTimes(100, 20, 48, 58), parseCpuStatLine("cpu 100 20 30 50 5 6 7 8"))
         assertNull(parseCpuStatLine("cpu invalid"))
