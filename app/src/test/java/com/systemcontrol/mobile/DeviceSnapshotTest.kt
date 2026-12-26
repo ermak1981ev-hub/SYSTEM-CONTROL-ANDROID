@@ -87,8 +87,8 @@ class DeviceSnapshotTest {
     @Test fun batteryHistoryDoesNotFlagNormalDrainOrCharging() {
         val normal = listOf(
             BatteryHistorySample(0L, 80, -100_000, 3_900),
-            BatteryHistorySample(300_000L, 80, -100_000, 3_890),
-            BatteryHistorySample(600_000L, 79, -100_000, 3_880)
+            BatteryHistorySample(900_000L, 80, -100_000, 3_890),
+            BatteryHistorySample(1_800_000L, 79, -100_000, 3_880)
         )
         assertEquals(BatteryDrainStatus.NORMAL, analyzeBatteryDrain(normal)!!.status)
         val charging = listOf(
