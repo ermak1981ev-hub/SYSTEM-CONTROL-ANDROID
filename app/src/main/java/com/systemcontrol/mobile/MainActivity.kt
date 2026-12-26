@@ -11,6 +11,7 @@ import android.os.SystemClock
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,9 +33,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -55,13 +58,26 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White, onSurface = Color.White
             )) {
                 val snapshot = remember { mutableStateOf(readSnapshot()) }
+                val history = remember {
+                    mutableStateListOf<BatteryHistorySample>().apply {
+                        toBatteryHistorySample(snapshot.value)?.let { add(it) }
+                    }
+                }
+                val refresh = {
+                    val updated = readSnapshot()
+                    snapshot.value = updated
+                    toBatteryHistorySample(updated)?.let { sample ->
+                        history.add(sample)
+                        if (history.size > 300) history.removeAt(0)
+                    }
+                }
                 LaunchedEffect(Unit) {
                     while (true) {
                         delay(15_000)
-                        snapshot.value = readSnapshot()
+                        refresh()
                     }
                 }
-                Dashboard(snapshot.value) { snapshot.value = readSnapshot() }
+                Dashboard(snapshot.value, history.toList(), refresh)
             }
         }
     }
@@ -116,6 +132,16 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun toBatteryHistorySample(snapshot: DeviceSnapshot): BatteryHistorySample? =
+        snapshot.batteryPercent?.let { level ->
+            BatteryHistorySample(
+                elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                levelPercent = level,
+                currentMicroAmps = snapshot.batteryCurrentMicroAmps,
+                voltageMilliVolts = snapshot.batteryVoltageV?.let { (it * 1000f).toInt() }
+            )
+        }
+
     private fun readCpuTimes(): CpuTimes? = try {
         parseCpuStatLine(File("/proc/stat").useLines { it.first() })
     } catch (_: Exception) {
@@ -124,7 +150,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
+private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>, onRefresh: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("SYSTEM CONTROL", color = Turquoise, fontSize = 13.sp, letterSpacing = 3.sp)
@@ -141,6 +167,7 @@ private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
             MetricCard("СОСТОЯНИЕ БАТАРЕИ", data.batteryHealth,
                 "Ток: ${formatBatteryCurrent(data.batteryCurrentMicroAmps)} · Мощность: ${data.batteryPowerMilliWatts?.let { String.format(java.util.Locale.US, "%.0f мВт", it) } ?: "Недоступно"} · Счётчик заряда: ${formatChargeCounter(data.batteryChargeCounterMicroAh)}",
                 Modifier.fillMaxWidth())
+            BatteryHistoryCard(history)
             MetricCard("СКОРОСТЬ РАЗРЯДА",
                 data.batteryDrainPercentPerHour?.let { String.format(java.util.Locale.US, "%.2f%%/ч", it) } ?: "Накопление данных",
                 data.batteryDrainPercentPerHour?.let { rate ->
@@ -162,6 +189,53 @@ private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
             Text("Диагностика системы", color = Turquoise, style = MaterialTheme.typography.titleMedium)
             Text("Показатели обновляются автоматически каждые 15 секунд. Ток, счётчик заряда и состояние батареи зависят от поддержки датчиков устройством. Скорость разряда является приблизительной оценкой по изменению процента заряда.",
                 color = Muted, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+
+@Composable
+private fun BatteryHistoryCard(samples: List<BatteryHistorySample>) {
+    val recent = samples.takeLast(60)
+    val analysis = analyzeBatteryDrain(samples)
+    val statusText = when (analysis?.status) {
+        BatteryDrainStatus.HIGH_DRAIN -> "Повышенный расход: проверьте активность и настройки приложений"
+        BatteryDrainStatus.CHARGING -> "Заряд увеличивается"
+        BatteryDrainStatus.NORMAL -> "Расход в пределах выбранного порога"
+        null -> "Нужно не менее 5 минут наблюдения"
+    }
+    Column(
+        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("ИСТОРИЯ АККУМУЛЯТОРА", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+        Text(
+            analysis?.let { String.format(java.util.Locale.US, "%.2f%%/ч", it.ratePercentPerHour) }
+                ?: "Сбор данных",
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge
+        )
+        Text(statusText, color = Turquoise, style = MaterialTheme.typography.bodySmall)
+        if (recent.size >= 2) {
+            Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+                val stepX = size.width / (recent.size - 1).toFloat()
+                val points = recent.mapIndexed { index, sample ->
+                    Offset(
+                        x = index * stepX,
+                        y = size.height - (sample.levelPercent.coerceIn(0, 100) / 100f * size.height)
+                    )
+                }
+                points.zipWithNext().forEach { (start, end) ->
+                    drawLine(color = Turquoise, start = start, end = end, strokeWidth = 4f)
+                }
+            }
+            Text(
+                "Последние ${recent.size} измерений · ${recent.first().levelPercent}% → ${recent.last().levelPercent}%",
+                color = Muted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            Text("График появится после нескольких измерений.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
