@@ -6,6 +6,7 @@ import android.content.IntentFilter
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -404,7 +405,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                         }
                     }
                     AppSection.BOOST -> {
-                        Text("Ищем причины медленной работы и высокой нагрузки.",
+                        Text("Проверяем нагрузку и подсказываем безопасные способы ускорить телефон.",
                             color = Muted, style = MaterialTheme.typography.bodyMedium)
                         MetricCard("ЗАГРУЗКА ПРОЦЕССОРА",
                             data.cpuUsagePercent?.let { "$it%" } ?: "Сбор данных…",
@@ -413,7 +414,48 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             "${formatBytes(data.totalRamBytes - data.availableRamBytes)} занято",
                             "Свободно ${formatBytes(data.availableRamBytes)} · всего ${formatBytes(data.totalRamBytes)}",
                             Modifier.fillMaxWidth())
-                        Text("Оптимизация будет предлагать безопасные действия. Android не разрешает стороннему приложению произвольно завершать все фоновые процессы.",
+                        Text("РЕКОМЕНДАЦИИ", color = Turquoise,
+                            style = MaterialTheme.typography.titleMedium)
+                        buildPerformanceAdvice(
+                            cpuUsagePercent = data.cpuUsagePercent,
+                            totalRamBytes = data.totalRamBytes,
+                            availableRamBytes = data.availableRamBytes,
+                            totalStorageBytes = data.totalStorageBytes,
+                            availableStorageBytes = data.availableStorageBytes
+                        ).forEach { advice ->
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .background(Panel, RoundedCornerShape(14.dp))
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(advice.title, color = if (advice.level == AdviceLevel.WARNING) {
+                                    Color(0xFFFFC857)
+                                } else {
+                                    Turquoise
+                                }, style = MaterialTheme.typography.titleSmall)
+                                Text(advice.description, color = Muted,
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Button(
+                            onClick = { openSystemSettings(context, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
+                        ) { Text("Управление приложениями") }
+                        Button(
+                            onClick = {
+                                val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    Settings.ACTION_MANAGE_STORAGE
+                                } else {
+                                    Settings.ACTION_SETTINGS
+                                }
+                                openSystemSettings(context, action)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Turquoise)
+                        ) { Text("Настройки хранилища") }
+                        Text("Важно: Android сам распределяет оперативную память. Приложение не будет принудительно завершать чужие процессы или обещать фиктивную очистку RAM.",
                             color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                     AppSection.BATTERY -> {
@@ -549,4 +591,16 @@ private fun deleteCleanupFiles(
         }
         .map { it.uri }
         .toSet()
+}
+
+private fun openSystemSettings(context: Context, action: String) {
+    try {
+        context.startActivity(Intent(action))
+    } catch (_: Exception) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        } catch (_: Exception) {
+            // Keep the app usable if the device exposes no matching Settings activity.
+        }
+    }
 }
