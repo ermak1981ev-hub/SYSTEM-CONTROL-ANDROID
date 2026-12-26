@@ -13,7 +13,8 @@ data class DeviceSnapshot(
     val availableStorageBytes: Long,
     val totalRamBytes: Long,
     val availableRamBytes: Long,
-    val cpuUsagePercent: Int?
+    val cpuUsagePercent: Int?,
+    val batteryDrainPercentPerHour: Double?
 )
 
 fun percent(part: Long, total: Long): Int? {
@@ -65,4 +66,18 @@ fun cpuUsagePercent(previous: CpuTimes?, current: CpuTimes): Int? {
     val busyDelta = (totalDelta - idleDelta).coerceIn(0L, totalDelta)
     return ((busyDelta.toDouble() / totalDelta.toDouble()) * 100.0)
         .toInt().coerceIn(0, 100)
+}
+
+data class BatteryDrainSample(val levelPercent: Int, val elapsedRealtimeMs: Long)
+
+fun batteryDrainPercentPerHour(
+    previous: BatteryDrainSample?,
+    current: BatteryDrainSample
+): Double? {
+    if (previous == null) return null
+    if (previous.levelPercent !in 0..100 || current.levelPercent !in 0..100) return null
+    val elapsed = current.elapsedRealtimeMs - previous.elapsedRealtimeMs
+    val drop = previous.levelPercent - current.levelPercent
+    if (elapsed < 60_000L || drop <= 0) return null
+    return drop.toDouble() * 3_600_000.0 / elapsed.toDouble()
 }
