@@ -40,7 +40,7 @@ class DeviceSnapshotTest {
     }
     @Test fun batteryCurrentAndChargeAreFormatted() {
         assertEquals("−450 мА", formatBatteryCurrent(-450_000))
-        assertEquals("3 200 мА·ч", formatChargeCounter(3_200_000))
+        assertEquals("3200 мА·ч", formatChargeCounter(3_200_000))
         assertEquals("Недоступно", formatBatteryCurrent(null))
         assertEquals("Недоступно", formatChargeCounter(null))
     }
