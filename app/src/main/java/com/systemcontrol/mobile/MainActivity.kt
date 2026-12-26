@@ -3,6 +3,19 @@ package com.systemcontrol.mobile
 import android.app.ActivityManager
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -171,6 +184,36 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>, onRefresh: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val cleanupFiles = remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
+    val selectedCleanupUris = remember { mutableStateOf<Set<String>>(emptySet()) }
+    val cleanupMessage = remember { mutableStateOf("Выберите папку, которую нужно проверить.") }
+    val showDeleteConfirmation = remember { mutableStateOf(false) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+        if (treeUri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                cleanupMessage.value = "Сканирование выбранной папки…"
+                scope.launch {
+                    val scanned = withContext(Dispatchers.IO) { scanCleanupTree(context, treeUri) }
+                    cleanupFiles.value = scanned
+                    selectedCleanupUris.value = emptySet()
+                    cleanupMessage.value = if (scanned.isEmpty()) {
+                        "Подходящих файлов не найдено или папка недоступна."
+                    } else {
+                        "Найдено файлов: ${scanned.size}. Ничего не удалено."
+                    }
+                }
+            } catch (_: SecurityException) {
+                cleanupMessage.value = "Android не выдал разрешение на чтение выбранной папки."
+            }
+        }
+    }
+
     val selectedSection = remember { mutableStateOf(AppSection.HOME) }
     val sections = AppSection.values()
     val sectionIcons = listOf(
@@ -244,19 +287,75 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                     AppSection.CLEAN -> {
-                        Text("Освобождаем место без риска для личных данных.",
+                        Text("Сканирование только выбранной тобой папки. Системные и личные данные вне неё не затрагиваются.",
                             color = Muted, style = MaterialTheme.typography.bodyMedium)
                         MetricCard("СВОБОДНО В ХРАНИЛИЩЕ", formatBytes(data.availableStorageBytes),
                             "Общий объём: ${formatBytes(data.totalStorageBytes)}",
                             Modifier.fillMaxWidth())
-                        MetricCard("ЧТО БУДЕМ ПРОВЕРЯТЬ", "Файлы и загрузки",
-                            "Крупные файлы · старые APK · дубликаты · временные данные",
-                            Modifier.fillMaxWidth())
-                        Text("Следующий этап: безопасное сканирование файлов с предварительным просмотром. Удаление будет только после выбора и подтверждения.",
-                            color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
+                        ) { Text("Выбрать папку для проверки") }
+                        Text(cleanupMessage.value, color = Turquoise, style = MaterialTheme.typography.bodySmall)
+                        if (cleanupFiles.value.isNotEmpty()) {
+                            val candidates = cleanupFiles.value
+                            val selectedBytes = selectedCleanupBytes(candidates, selectedCleanupUris.value)
+                            MetricCard("НАЙДЕНО ФАЙЛОВ", candidates.size.toString(),
+                                "Отмечено: ${selectedCleanupUris.value.size} · объём: ${formatBytes(selectedBytes)}",
+                                Modifier.fillMaxWidth())
+                            candidates.forEach { file ->
+                                Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(10.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = file.uri in selectedCleanupUris.value,
+                                        onCheckedChange = { checked ->
+                                            selectedCleanupUris.value = if (checked) {
+                                                selectedCleanupUris.value + file.uri
+                                            } else {
+                                                selectedCleanupUris.value - file.uri
+                                            }
+                                        }
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(file.name, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                                        Text(formatBytes(file.sizeBytes ?: 0L), color = Muted,
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            Button(
+                                onClick = { showDeleteConfirmation.value = true },
+                                enabled = isSafeCleanupSelection(candidates, selectedCleanupUris.value),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB84C55), contentColor = Color.White)
+                            ) { Text("Удалить выбранные файлы") }
+                        }
                         Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(
                             containerColor = Panel, contentColor = Turquoise
                         )) { Text("Обновить сведения о памяти") }
+                        if (showDeleteConfirmation.value) {
+                            AlertDialog(
+                                onDismissRequest = { showDeleteConfirmation.value = false },
+                                title = { Text("Подтвердить удаление?") },
+                                text = { Text("Будет удалено файлов: ${selectedCleanupUris.value.size}, объём: ${formatBytes(selectedBytes)}. Отменить это действие может быть невозможно.") },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        showDeleteConfirmation.value = false
+                                        val chosen = selectedCleanupUris.value
+                                        scope.launch {
+                                            val deleted = withContext(Dispatchers.IO) {
+                                                deleteCleanupFiles(context, candidates, chosen)
+                                            }
+                                            cleanupFiles.value = candidates.filterNot { it.uri in deleted }
+                                            selectedCleanupUris.value = emptySet()
+                                            cleanupMessage.value = "Удалено файлов: ${deleted.size}. Остальные оставлены без изменений."
+                                        }
+                                    }) { Text("Удалить") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showDeleteConfirmation.value = false }) { Text("Отмена") }
+                                }
+                            )
+                        }
                     }
                     AppSection.BOOST -> {
                         Text("Ищем причины медленной работы и высокой нагрузки.",
@@ -362,4 +461,46 @@ private fun MetricCard(title: String, value: String, detail: String, modifier: M
         Spacer(Modifier.height(4.dp))
         Text(detail, color = Turquoise, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+
+private fun scanCleanupTree(context: Context, treeUri: Uri): List<CleanupFile> {
+    val root = DocumentFile.fromTreeUri(context, treeUri) ?: return emptyList()
+    val found = mutableListOf<CleanupFile>()
+    fun walk(directory: DocumentFile, depth: Int) {
+        if (depth > 8 || found.size >= 2_000) return
+        val children = try { directory.listFiles() } catch (_: Exception) { emptyArray() }
+        for (child in children) {
+            if (found.size >= 2_000) break
+            if (child.isDirectory) {
+                walk(child, depth + 1)
+            } else {
+                found += CleanupFile(
+                    name = child.name ?: "Без имени",
+                    uri = child.uri.toString(),
+                    sizeBytes = child.length().takeIf { it > 0L },
+                    isDirectory = false,
+                    lastModifiedMs = child.lastModified()
+                )
+            }
+        }
+    }
+    walk(root, 0)
+    return cleanupCandidates(found)
+}
+
+private fun deleteCleanupFiles(
+    context: Context,
+    candidates: List<CleanupFile>,
+    selectedUris: Set<String>
+): Set<String> {
+    if (!isSafeCleanupSelection(candidates, selectedUris)) return emptySet()
+    return candidates.asSequence()
+        .filter { it.uri in selectedUris }
+        .filter { file ->
+            try { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(file.uri)) }
+            catch (_: Exception) { false }
+        }
+        .map { it.uri }
+        .toSet()
 }
