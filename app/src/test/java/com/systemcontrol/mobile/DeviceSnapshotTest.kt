@@ -143,7 +143,7 @@ class DeviceSnapshotTest {
         }
         val restored = decodeBatteryHistory(encodeBatteryHistory(samples))
         assertEquals(300, restored.size)
-        assertEquals(6_000L, restored.first().elapsedRealtimeMs)
+        assertEquals(6_000L, restored.first().timestampMs)
         assertEquals(305_000L, restored.last().elapsedRealtimeMs)
     }
 
