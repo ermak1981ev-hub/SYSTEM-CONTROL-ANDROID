@@ -63,13 +63,15 @@ class MainActivity : ComponentActivity() {
                         toBatteryHistorySample(snapshot.value)?.let { add(it) }
                     }
                 }
-                val refresh = {
+                val refresh: () -> Unit = {
                     val updated = readSnapshot()
                     snapshot.value = updated
-                    toBatteryHistorySample(updated)?.let { sample ->
+                    val sample = toBatteryHistorySample(updated)
+                    if (sample != null) {
                         history.add(sample)
                         if (history.size > 300) history.removeAt(0)
                     }
+                    Unit
                 }
                 LaunchedEffect(Unit) {
                     while (true) {
