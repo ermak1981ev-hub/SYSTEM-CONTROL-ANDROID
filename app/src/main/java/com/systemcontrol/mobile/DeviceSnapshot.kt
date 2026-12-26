@@ -95,7 +95,7 @@ fun formatBatteryCurrent(microAmps: Int?): String {
 fun formatChargeCounter(microAmpHours: Int?): String {
     if (microAmpHours == null || microAmpHours <= 0 || microAmpHours == Int.MIN_VALUE) return "Недоступно"
     val milliAmpHours = microAmpHours / 1000.0
-    return String.format(java.util.Locale("ru", "RU"), "%,.0f мА·ч", milliAmpHours)
+    return String.format(java.util.Locale("ru", "RU"), "%.0f мА·ч", milliAmpHours)
 }
 
 fun batteryHealthLabel(health: Int): String = when (health) {
