@@ -48,6 +48,7 @@ private val Turquoise = Color(0xFF36D6CF)
 private val Muted = Color(0xFF9CB2C5)
 
 class MainActivity : ComponentActivity() {
+    private val batteryHistoryStore by lazy { BatteryHistoryStore(applicationContext) }
     private var previousCpuTimes: CpuTimes? = null
     private var batteryBaseline: BatteryDrainSample? = null
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,7 +61,10 @@ class MainActivity : ComponentActivity() {
                 val snapshot = remember { mutableStateOf(readSnapshot()) }
                 val history = remember {
                     mutableStateListOf<BatteryHistorySample>().apply {
+                        addAll(batteryHistoryStore.load())
                         toBatteryHistorySample(snapshot.value)?.let { add(it) }
+                        while (size > 300) removeAt(0)
+                        batteryHistoryStore.save(toList())
                     }
                 }
                 val refresh: () -> Unit = {
@@ -70,6 +74,7 @@ class MainActivity : ComponentActivity() {
                     if (sample != null) {
                         history.add(sample)
                         if (history.size > 300) history.removeAt(0)
+                        batteryHistoryStore.save(history.toList())
                     }
                     Unit
                 }
@@ -137,7 +142,7 @@ class MainActivity : ComponentActivity() {
     private fun toBatteryHistorySample(snapshot: DeviceSnapshot): BatteryHistorySample? =
         snapshot.batteryPercent?.let { level ->
             BatteryHistorySample(
-                elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                timestampMs = System.currentTimeMillis(),
                 levelPercent = level,
                 currentMicroAmps = snapshot.batteryCurrentMicroAmps,
                 voltageMilliVolts = snapshot.batteryVoltageV?.let { (it * 1000f).toInt() }
