@@ -191,4 +191,11 @@ class DeviceSnapshotTest {
         assertNull(resolveBatteryPercent(-1, Int.MIN_VALUE))
     }
 
+
+    @Test fun appNavigationHasFiveClearSectionsInExpectedOrder() {
+        assertEquals(
+            listOf("Главная", "Очистка", "Ускорение", "Батарея", "Инструменты"),
+            AppSection.values().map { it.title }
+        )
+    }
 }
