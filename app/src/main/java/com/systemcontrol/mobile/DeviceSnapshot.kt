@@ -14,7 +14,10 @@ data class DeviceSnapshot(
     val totalRamBytes: Long,
     val availableRamBytes: Long,
     val cpuUsagePercent: Int?,
-    val batteryDrainPercentPerHour: Double?
+    val batteryDrainPercentPerHour: Double?,
+    val batteryCurrentMicroAmps: Int?,
+    val batteryChargeCounterMicroAh: Int?,
+    val batteryHealth: String
 )
 
 fun percent(part: Long, total: Long): Int? {
@@ -80,4 +83,27 @@ fun batteryDrainPercentPerHour(
     val drop = previous.levelPercent - current.levelPercent
     if (elapsed < 60_000L || drop <= 0) return null
     return drop.toDouble() * 3_600_000.0 / elapsed.toDouble()
+}
+
+fun formatBatteryCurrent(microAmps: Int?): String {
+    if (microAmps == null || microAmps == Int.MIN_VALUE) return "Недоступно"
+    val milliamps = microAmps / 1000.0
+    val sign = if (milliamps > 0) "+" else if (milliamps < 0) "−" else ""
+    return sign + String.format(java.util.Locale("ru", "RU"), "%.0f мА", kotlin.math.abs(milliamps))
+}
+
+fun formatChargeCounter(microAmpHours: Int?): String {
+    if (microAmpHours == null || microAmpHours <= 0 || microAmpHours == Int.MIN_VALUE) return "Недоступно"
+    val milliAmpHours = microAmpHours / 1000.0
+    return String.format(java.util.Locale("ru", "RU"), "%,.0f мА·ч", milliAmpHours)
+}
+
+fun batteryHealthLabel(health: Int): String = when (health) {
+    2 -> "Норма"
+    3 -> "Перегрев"
+    4 -> "Неисправен"
+    5 -> "Перенапряжение"
+    6 -> "Сбой датчика"
+    7 -> "Переохлаждение"
+    else -> "Неизвестно"
 }
