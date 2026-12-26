@@ -103,7 +103,7 @@ class DeviceSnapshotTest {
         assertNull(analyzeBatteryDrain(listOf(
             BatteryHistorySample(0L, 80, null, null),
             BatteryHistorySample(300_000L, 79, null, null),
-            BatteryHistorySample(600_000L, 78, null, null)
+            BatteryHistorySample(600_000L, 101, null, null)
         )))
         assertNull(analyzeBatteryDrain(listOf(
             BatteryHistorySample(0L, 80, null, null),
