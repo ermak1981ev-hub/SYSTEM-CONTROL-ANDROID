@@ -26,6 +26,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -160,48 +171,141 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>, onRefresh: () -> Unit) {
-    Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("SYSTEM CONTROL", color = Turquoise, fontSize = 13.sp, letterSpacing = 3.sp)
-            Text("Состояние устройства", style = MaterialTheme.typography.headlineMedium)
-            Text("${data.manufacturer} ${data.model}", color = Muted)
-            Button(
-                onClick = onRefresh,
-                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Turquoise)
-            ) { Text("Обновить показатели") }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("АККУМУЛЯТОР", data.batteryPercent?.let { "$it%" } ?: "Нет данных", data.batteryStatus, Modifier.weight(1f))
-                MetricCard("ANDROID", data.androidVersion, "SDK ${data.sdkInt}", Modifier.weight(1f))
+    val selectedSection = remember { mutableStateOf(AppSection.HOME) }
+    val sections = AppSection.values()
+    val sectionIcons = listOf(
+        Icons.Filled.Home,
+        Icons.Filled.CleaningServices,
+        Icons.Filled.Speed,
+        Icons.Filled.BatteryFull,
+        Icons.Filled.Build
+    )
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Navy, surface = Panel, primary = Turquoise,
+        onBackground = Color.White, onSurface = Color.White
+    )) {
+        Scaffold(
+            containerColor = Navy,
+            bottomBar = {
+                NavigationBar(containerColor = Panel, contentColor = Turquoise) {
+                    sections.forEachIndexed { index, section ->
+                        NavigationBarItem(
+                            selected = selectedSection.value == section,
+                            onClick = { selectedSection.value = section },
+                            icon = { Icon(sectionIcons[index], contentDescription = section.title) },
+                            label = { Text(section.title, fontSize = 10.sp) },
+                            alwaysShowLabel = true
+                        )
+                    }
+                }
             }
-            MetricCard("СОСТОЯНИЕ БАТАРЕИ", data.batteryHealth,
-                "Ток: ${formatBatteryCurrent(data.batteryCurrentMicroAmps)} · Мощность: ${data.batteryPowerMilliWatts?.let { String.format(java.util.Locale.US, "%.0f мВт", it) } ?: "Недоступно"} · Счётчик заряда: ${formatChargeCounter(data.batteryChargeCounterMicroAh)}",
-                Modifier.fillMaxWidth())
-            BatteryHistoryCard(history)
-            MetricCard("СКОРОСТЬ РАЗРЯДА",
-                data.batteryDrainPercentPerHour?.let { String.format(java.util.Locale.US, "%.2f%%/ч", it) } ?: "Накопление данных",
-                data.batteryDrainPercentPerHour?.let { rate ->
-                    val hours = data.batteryPercent?.div(rate)
-                    if (hours != null && hours.isFinite()) "Расчётное время до 0%: около " + String.format(java.util.Locale.US, "%.1f ч", hours) else "Измеряется по изменению заряда"
-                } ?: "Нужны интервальные измерения не менее минуты", Modifier.fillMaxWidth())
-            MetricCard("НАГРУЗКА ПРОЦЕССОРА", data.cpuUsagePercent?.let { "$it%" } ?: "Сбор данных…",
-                "Общая загрузка CPU · обновление каждые 15 секунд", Modifier.fillMaxWidth())
-            MetricCard("ОПЕРАТИВНАЯ ПАМЯТЬ",
-                "${formatBytes(data.totalRamBytes - data.availableRamBytes)} занято",
-                "Всего ${formatBytes(data.totalRamBytes)} · свободно ${formatBytes(data.availableRamBytes)} · занято ${usedPercent(data.totalRamBytes, data.availableRamBytes)?.let { "$it%" } ?: "нет данных"}",
-                Modifier.fillMaxWidth())
-            MetricCard("ПАМЯТЬ УСТРОЙСТВА", "${formatBytes(data.availableStorageBytes)} свободно",
-                "Всего ${formatBytes(data.totalStorageBytes)} · занято ${usedPercent(data.totalStorageBytes, data.availableStorageBytes)?.let { "$it%" } ?: "нет данных"}", Modifier.fillMaxWidth())
-            MetricCard("ТЕМПЕРАТУРА БАТАРЕИ",
-                data.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "Нет данных",
-                "Напряжение: ${data.batteryVoltageV?.let { String.format(java.util.Locale.US, "%.2f В", it) } ?: "нет данных"}", Modifier.fillMaxWidth())
-            Spacer(Modifier.height(4.dp))
-            Text("Диагностика системы", color = Turquoise, style = MaterialTheme.typography.titleMedium)
-            Text("Показатели обновляются автоматически каждые 15 секунд. Ток, счётчик заряда и состояние батареи зависят от поддержки датчиков устройством. Скорость разряда является приблизительной оценкой по изменению процента заряда.",
-                color = Muted, style = MaterialTheme.typography.bodyMedium)
+        ) { innerPadding ->
+            Column(
+                Modifier.fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Filled.PhoneAndroid, contentDescription = "Телефон",
+                        tint = Turquoise, modifier = Modifier.height(30.dp))
+                    Column {
+                        Text("SYSTEM CONTROL", color = Turquoise, fontSize = 13.sp, letterSpacing = 2.sp)
+                        Text(selectedSection.value.title, style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
+                when (selectedSection.value) {
+                    AppSection.HOME -> {
+                        Text("${data.manufacturer} ${data.model}", color = Muted)
+                        Button(
+                            onClick = onRefresh,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
+                        ) { Text("Проверить состояние телефона") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MetricCard("АККУМУЛЯТОР", data.batteryPercent?.let { "$it%" } ?: "Нет данных",
+                                data.batteryStatus, Modifier.weight(1f))
+                            MetricCard("СИСТЕМА", data.androidVersion, "Android · SDK ${data.sdkInt}",
+                                Modifier.weight(1f))
+                        }
+                        MetricCard("ОПЕРАТИВНАЯ ПАМЯТЬ",
+                            "${formatBytes(data.totalRamBytes - data.availableRamBytes)} занято",
+                            "Свободно ${formatBytes(data.availableRamBytes)} из ${formatBytes(data.totalRamBytes)}",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ХРАНИЛИЩЕ", "${formatBytes(data.availableStorageBytes)} свободно",
+                            "Всего ${formatBytes(data.totalStorageBytes)} · занято ${usedPercent(data.totalStorageBytes, data.availableStorageBytes)?.let { "$it%" } ?: "нет данных"}",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ПРОЦЕССОР", data.cpuUsagePercent?.let { "$it%" } ?: "Сбор данных…",
+                            "Общая текущая загрузка CPU", Modifier.fillMaxWidth())
+                        Text("Показатели обновляются автоматически каждые 15 секунд.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    AppSection.CLEAN -> {
+                        Text("Освобождаем место без риска для личных данных.",
+                            color = Muted, style = MaterialTheme.typography.bodyMedium)
+                        MetricCard("СВОБОДНО В ХРАНИЛИЩЕ", formatBytes(data.availableStorageBytes),
+                            "Общий объём: ${formatBytes(data.totalStorageBytes)}",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ЧТО БУДЕМ ПРОВЕРЯТЬ", "Файлы и загрузки",
+                            "Крупные файлы · старые APK · дубликаты · временные данные",
+                            Modifier.fillMaxWidth())
+                        Text("Следующий этап: безопасное сканирование файлов с предварительным просмотром. Удаление будет только после выбора и подтверждения.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(
+                            containerColor = Panel, contentColor = Turquoise
+                        )) { Text("Обновить сведения о памяти") }
+                    }
+                    AppSection.BOOST -> {
+                        Text("Ищем причины медленной работы и высокой нагрузки.",
+                            color = Muted, style = MaterialTheme.typography.bodyMedium)
+                        MetricCard("ЗАГРУЗКА ПРОЦЕССОРА",
+                            data.cpuUsagePercent?.let { "$it%" } ?: "Сбор данных…",
+                            "Общая загрузка CPU · интервал 15 секунд", Modifier.fillMaxWidth())
+                        MetricCard("ОПЕРАТИВНАЯ ПАМЯТЬ",
+                            "${formatBytes(data.totalRamBytes - data.availableRamBytes)} занято",
+                            "Свободно ${formatBytes(data.availableRamBytes)} · всего ${formatBytes(data.totalRamBytes)}",
+                            Modifier.fillMaxWidth())
+                        Text("Оптимизация будет предлагать безопасные действия. Android не разрешает стороннему приложению произвольно завершать все фоновые процессы.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    AppSection.BATTERY -> {
+                        MetricCard("ЗАРЯД", data.batteryPercent?.let { "$it%" } ?: "Нет данных",
+                            data.batteryStatus, Modifier.fillMaxWidth())
+                        MetricCard("СОСТОЯНИЕ БАТАРЕИ", data.batteryHealth,
+                            "Ток: ${formatBatteryCurrent(data.batteryCurrentMicroAmps)} · Мощность: ${data.batteryPowerMilliWatts?.let { String.format(java.util.Locale.US, "%.0f мВт", it) } ?: "Недоступно"} · Счётчик: ${formatChargeCounter(data.batteryChargeCounterMicroAh)}",
+                            Modifier.fillMaxWidth())
+                        MetricCard("СКОРОСТЬ РАЗРЯДА",
+                            data.batteryDrainPercentPerHour?.let { String.format(java.util.Locale.US, "%.2f%%/ч", it) } ?: "Накопление данных",
+                            "Оценка по изменению уровня заряда", Modifier.fillMaxWidth())
+                        MetricCard("ТЕМПЕРАТУРА",
+                            data.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "Нет данных",
+                            "Напряжение: ${data.batteryVoltageV?.let { String.format(java.util.Locale.US, "%.2f В", it) } ?: "нет данных"}",
+                            Modifier.fillMaxWidth())
+                        BatteryHistoryCard(history)
+                    }
+                    AppSection.TOOLS -> {
+                        MetricCard("УСТРОЙСТВО", "${data.manufacturer} ${data.model}",
+                            "Версия Android ${data.androidVersion} · SDK ${data.sdkInt}",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ДАТЧИКИ БАТАРЕИ", data.batteryHealth,
+                            "Температура: ${data.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "Недоступно"} · Напряжение: ${data.batteryVoltageV?.let { String.format(java.util.Locale.US, "%.2f В", it) } ?: "Недоступно"}",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ОБНОВЛЕНИЕ", "Каждые 15 секунд",
+                            "Нажмите кнопку на главной для ручного обновления",
+                            Modifier.fillMaxWidth())
+                        Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(
+                            containerColor = Panel, contentColor = Turquoise
+                        )) { Text("Обновить показатели") }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
         }
     }
 }
-
 
 @Composable
 private fun BatteryHistoryCard(samples: List<BatteryHistorySample>) {
