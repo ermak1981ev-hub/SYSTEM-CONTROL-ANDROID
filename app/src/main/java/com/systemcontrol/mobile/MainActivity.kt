@@ -111,7 +111,8 @@ class MainActivity : ComponentActivity() {
             if (voltage > 0) voltage / 1000f else null,
             stat.totalBytes, stat.availableBytes,
             memoryInfo.totalMem, memoryInfo.availMem, cpuUsage, batteryDrainRate,
-            currentMicroAmps, chargeCounterMicroAh, health
+            currentMicroAmps, chargeCounterMicroAh, health,
+            batteryPowerMilliWatts(currentMicroAmps, voltage.takeIf { it > 0 })
         )
     }
 
@@ -138,7 +139,7 @@ private fun Dashboard(data: DeviceSnapshot, onRefresh: () -> Unit) {
                 MetricCard("ANDROID", data.androidVersion, "SDK ${data.sdkInt}", Modifier.weight(1f))
             }
             MetricCard("СОСТОЯНИЕ БАТАРЕИ", data.batteryHealth,
-                "Ток: ${formatBatteryCurrent(data.batteryCurrentMicroAmps)} · Остаточная ёмкость: ${formatChargeCounter(data.batteryChargeCounterMicroAh)}",
+                "Ток: ${formatBatteryCurrent(data.batteryCurrentMicroAmps)} · Мощность: ${data.batteryPowerMilliWatts?.let { String.format(java.util.Locale.US, "%.0f мВт", it) } ?: "Недоступно"} · Счётчик заряда: ${formatChargeCounter(data.batteryChargeCounterMicroAh)}",
                 Modifier.fillMaxWidth())
             MetricCard("СКОРОСТЬ РАЗРЯДА",
                 data.batteryDrainPercentPerHour?.let { String.format(java.util.Locale.US, "%.2f%%/ч", it) } ?: "Накопление данных",
