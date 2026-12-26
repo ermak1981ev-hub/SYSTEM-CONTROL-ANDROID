@@ -169,7 +169,7 @@ fun encodeBatteryHistory(
     return samples
         .filter { it.timestampMs > 0L && it.levelPercent in 0..100 }
         .takeLast(maxSamples)
-        .joinToString("\\n") { sample ->
+        .joinToString("\n") { sample ->
             listOf(
                 sample.timestampMs.toString(),
                 sample.levelPercent.toString(),
