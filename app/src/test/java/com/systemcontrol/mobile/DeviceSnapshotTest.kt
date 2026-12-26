@@ -111,4 +111,40 @@ class DeviceSnapshotTest {
             BatteryHistorySample(300_000L, 78, null, null)
         )))
     }
+
+    @Test fun batteryHistoryCodecRoundTripsOptionalSensorValues() {
+        val samples = listOf(
+            BatteryHistorySample(1_000L, 90, -320_000, 3_900),
+            BatteryHistorySample(2_000L, 89, null, null)
+        )
+        assertEquals(samples, decodeBatteryHistory(encodeBatteryHistory(samples)))
+    }
+
+    @Test fun batteryHistoryCodecSkipsMalformedRowsAndKeepsNewestSamples() {
+        val encoded = listOf(
+            "1000,90,-300000,3900",
+            "broken,row",
+            "2000,89,,",
+            "3000,101,-300000,3900",
+            "4000,88,-250000,3850"
+        ).joinToString("\\n")
+        assertEquals(
+            listOf(
+                BatteryHistorySample(2_000L, 89, null, null),
+                BatteryHistorySample(4_000L, 88, -250_000, 3_850)
+            ),
+            decodeBatteryHistory(encoded)
+        )
+    }
+
+    @Test fun batteryHistoryCodecLimitsStoredHistoryToNewestEntries() {
+        val samples = (1..305).map {
+            BatteryHistorySample(it * 1_000L, it % 101, null, null)
+        }
+        val restored = decodeBatteryHistory(encodeBatteryHistory(samples))
+        assertEquals(300, restored.size)
+        assertEquals(6_000L, restored.first().elapsedRealtimeMs)
+        assertEquals(305_000L, restored.last().elapsedRealtimeMs)
+    }
+
 }
