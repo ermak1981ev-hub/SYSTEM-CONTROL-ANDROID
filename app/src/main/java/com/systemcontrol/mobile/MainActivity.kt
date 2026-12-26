@@ -25,6 +25,9 @@ import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,6 +53,13 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -303,23 +313,57 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             MetricCard("НАЙДЕНО ФАЙЛОВ", candidates.size.toString(),
                                 "Отмечено: ${selectedCleanupUris.value.size} · объём: ${formatBytes(selectedBytes)}",
                                 Modifier.fillMaxWidth())
-                            candidates.forEach { file ->
-                                Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(10.dp),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = file.uri in selectedCleanupUris.value,
-                                        onCheckedChange = { checked ->
-                                            selectedCleanupUris.value = if (checked) {
-                                                selectedCleanupUris.value + file.uri
-                                            } else {
-                                                selectedCleanupUris.value - file.uri
+                            val suggestedUris = recommendedCleanupUris(candidates)
+                            if (suggestedUris.isNotEmpty()) {
+                                Button(
+                                    onClick = { selectedCleanupUris.value = suggestedUris },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF245B62), contentColor = Color.White)
+                                ) { Text("Отметить старые временные файлы · ${suggestedUris.size}") }
+                                Text("Это только предварительный подбор. Перед удалением проверь список и подтверди действие.",
+                                    color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            candidates.groupBy { cleanupCategory(it.name) }.forEach { (category, files) ->
+                                Text(category.title, color = Turquoise, style = MaterialTheme.typography.titleMedium)
+                                files.forEach { file ->
+                                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(10.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Checkbox(
+                                            checked = file.uri in selectedCleanupUris.value,
+                                            onCheckedChange = { checked ->
+                                                selectedCleanupUris.value = if (checked) {
+                                                    selectedCleanupUris.value + file.uri
+                                                } else {
+                                                    selectedCleanupUris.value - file.uri
+                                                }
                                             }
+                                        )
+                                        if (cleanupCategory(file.name) == CleanupCategory.PHOTOS) {
+                                            AsyncImage(
+                                                model = Uri.parse(file.uri),
+                                                contentDescription = "Предпросмотр ${file.name}",
+                                                modifier = Modifier.height(54.dp).clip(RoundedCornerShape(8.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else {
+                                            val fileIcon = when (category) {
+                                                CleanupCategory.VIDEOS -> Icons.Filled.VideoLibrary
+                                                CleanupCategory.MUSIC -> Icons.Filled.MusicNote
+                                                CleanupCategory.DOCUMENTS -> Icons.Filled.Description
+                                                CleanupCategory.INSTALLERS -> Icons.Filled.Android
+                                                CleanupCategory.ARCHIVES -> Icons.Filled.FolderZip
+                                                CleanupCategory.PHOTOS -> Icons.Filled.Image
+                                                CleanupCategory.OTHER -> Icons.Filled.InsertDriveFile
+                                            }
+                                            Icon(fileIcon, contentDescription = category.title, tint = Turquoise,
+                                                modifier = Modifier.height(44.dp))
                                         }
-                                    )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(file.name, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                                        Text(formatBytes(file.sizeBytes ?: 0L), color = Muted,
-                                            style = MaterialTheme.typography.bodySmall)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(file.name, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                                            Text(formatBytes(file.sizeBytes ?: 0L), color = Muted,
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
                                     }
                                 }
                             }
