@@ -112,6 +112,32 @@ class DeviceSnapshotTest {
         )))
     }
 
+
+    @Test fun batteryHistoryUsesMedianTrendInsteadOfOneNoisyReading() {
+        val noisy = listOf(
+            BatteryHistorySample(1_000L, 80, null, null),
+            BatteryHistorySample(301_000L, 79, null, null),
+            BatteryHistorySample(601_000L, 70, null, null),
+            BatteryHistorySample(901_000L, 79, null, null),
+            BatteryHistorySample(1_201_000L, 78, null, null)
+        )
+        val result = analyzeBatteryDrain(noisy)!!
+        assertEquals(2.4, result.ratePercentPerHour, 0.001)
+        assertEquals(BatteryDrainStatus.NORMAL, result.status)
+    }
+
+    @Test fun batteryHistoryUsesTrendAcrossAllSamples() {
+        val history = listOf(
+            BatteryHistorySample(1_000L, 90, null, null),
+            BatteryHistorySample(301_000L, 89, null, null),
+            BatteryHistorySample(601_000L, 88, null, null),
+            BatteryHistorySample(901_000L, 87, null, null)
+        )
+        val result = analyzeBatteryDrain(history)!!
+        assertEquals(12.0, result.ratePercentPerHour, 0.001)
+        assertEquals(BatteryDrainStatus.HIGH_DRAIN, result.status)
+    }
+
     @Test fun batteryHistoryCodecRoundTripsOptionalSensorValues() {
         val samples = listOf(
             BatteryHistorySample(1_000L, 90, -320_000, 3_900),
