@@ -38,6 +38,17 @@ class DeviceSnapshotTest {
         assertNull(batteryDrainPercentPerHour(BatteryDrainSample(80, 0L), BatteryDrainSample(79, 30_000L)))
         assertNull(batteryDrainPercentPerHour(BatteryDrainSample(78, 0L), BatteryDrainSample(80, 3_600_000L)))
     }
+    @Test fun batteryCurrentAndChargeAreFormatted() {
+        assertEquals("−450 мА", formatBatteryCurrent(-450_000))
+        assertEquals("3 200 мА·ч", formatChargeCounter(3_200_000))
+        assertEquals("Недоступно", formatBatteryCurrent(null))
+        assertEquals("Недоступно", formatChargeCounter(null))
+    }
+    @Test fun batteryHealthIsMappedToRussianLabels() {
+        assertEquals("Норма", batteryHealthLabel(2))
+        assertEquals("Перегрев", batteryHealthLabel(3))
+        assertEquals("Неизвестно", batteryHealthLabel(-1))
+    }
     @Test fun cpuStatLineIsParsedSafely() {
         assertEquals(CpuTimes(100, 20, 48, 58), parseCpuStatLine("cpu 100 20 30 50 5 6 7 8"))
         assertNull(parseCpuStatLine("cpu invalid"))
