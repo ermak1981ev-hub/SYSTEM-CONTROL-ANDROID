@@ -44,6 +44,11 @@ class DeviceSnapshotTest {
         assertEquals("Недоступно", formatBatteryCurrent(null))
         assertEquals("Недоступно", formatChargeCounter(null))
     }
+    @Test fun batteryPowerIsCalculatedOnlyFromValidReadings() {
+        assertEquals(1_800.0, batteryPowerMilliWatts(-500_000, 3_600)!!, 0.1)
+        assertNull(batteryPowerMilliWatts(null, 3_600))
+        assertNull(batteryPowerMilliWatts(500_000, null))
+    }
     @Test fun batteryHealthIsMappedToRussianLabels() {
         assertEquals("Норма", batteryHealthLabel(2))
         assertEquals("Перегрев", batteryHealthLabel(3))
