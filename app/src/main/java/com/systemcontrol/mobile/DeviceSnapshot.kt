@@ -118,7 +118,7 @@ fun batteryPowerMilliWatts(currentMicroAmps: Int?, voltageMilliVolts: Int?): Dou
 
 
 data class BatteryHistorySample(
-    val elapsedRealtimeMs: Long,
+    val timestampMs: Long,
     val levelPercent: Int,
     val currentMicroAmps: Int?,
     val voltageMilliVolts: Int?
@@ -137,11 +137,11 @@ fun analyzeBatteryDrain(
 ): BatteryDrainAnalysis? {
     if (samples.size < 3) return null
     if (samples.any { it.levelPercent !in 0..100 }) return null
-    if (samples.zipWithNext().any { (a, b) -> b.elapsedRealtimeMs <= a.elapsedRealtimeMs }) return null
+    if (samples.zipWithNext().any { (a, b) -> b.timestampMs <= a.timestampMs }) return null
 
     val first = samples.first()
     val last = samples.last()
-    val elapsed = last.elapsedRealtimeMs - first.elapsedRealtimeMs
+    val elapsed = last.timestampMs - first.timestampMs
     if (elapsed < 300_000L) return null
 
     val change = last.levelPercent - first.levelPercent
@@ -154,4 +154,51 @@ fun analyzeBatteryDrain(
         BatteryDrainStatus.NORMAL
     }
     return BatteryDrainAnalysis(rate, status)
+}
+
+
+/**
+ * Compact, version-tolerant text format for locally persisted battery samples.
+ * Missing sensor readings are represented by empty CSV fields.
+ */
+fun encodeBatteryHistory(
+    samples: List<BatteryHistorySample>,
+    maxSamples: Int = 300
+): String {
+    require(maxSamples > 0) { "maxSamples must be positive" }
+    return samples.asSequence()
+        .filter { it.timestampMs > 0L && it.levelPercent in 0..100 }
+        .takeLast(maxSamples)
+        .joinToString("\\n") { sample ->
+            listOf(
+                sample.timestampMs.toString(),
+                sample.levelPercent.toString(),
+                sample.currentMicroAmps?.toString().orEmpty(),
+                sample.voltageMilliVolts?.toString().orEmpty()
+            ).joinToString(",")
+        }
+}
+
+fun decodeBatteryHistory(
+    encoded: String,
+    maxSamples: Int = 300
+): List<BatteryHistorySample> {
+    if (encoded.isBlank() || maxSamples <= 0) return emptyList()
+    val parsed = encoded.lineSequence().mapNotNull { line ->
+        val fields = line.split(",")
+        if (fields.size != 4) return@mapNotNull null
+        val timestamp = fields[0].toLongOrNull()?.takeIf { it > 0L }
+            ?: return@mapNotNull null
+        val level = fields[1].toIntOrNull()?.takeIf { it in 0..100 }
+            ?: return@mapNotNull null
+        val current = fields[2].takeIf { it.isNotBlank() }?.toIntOrNull()
+            ?: if (fields[2].isBlank()) null else return@mapNotNull null
+        val voltage = fields[3].takeIf { it.isNotBlank() }?.toIntOrNull()
+            ?: if (fields[3].isBlank()) null else return@mapNotNull null
+        BatteryHistorySample(timestamp, level, current, voltage)
+    }.toList()
+
+    val ordered = parsed.sortedBy { it.timestampMs }
+        .distinctBy { it.timestampMs }
+    return ordered.takeLast(maxSamples)
 }
