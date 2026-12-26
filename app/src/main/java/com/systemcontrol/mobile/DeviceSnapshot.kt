@@ -185,7 +185,7 @@ fun decodeBatteryHistory(
 ): List<BatteryHistorySample> {
     if (encoded.isBlank() || maxSamples <= 0) return emptyList()
     val parsed = encoded.lineSequence().mapNotNull { line ->
-        val fields = line.split(",")
+        val fields = line.split(",", limit = 4)
         if (fields.size != 4) return@mapNotNull null
         val timestamp = fields[0].toLongOrNull()?.takeIf { it > 0L }
             ?: return@mapNotNull null
