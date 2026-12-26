@@ -116,10 +116,12 @@ class DeviceSnapshotTest {
     @Test fun batteryHistoryUsesMedianTrendInsteadOfOneNoisyReading() {
         val noisy = listOf(
             BatteryHistorySample(1_000L, 80, null, null),
-            BatteryHistorySample(301_000L, 79, null, null),
-            BatteryHistorySample(601_000L, 70, null, null),
-            BatteryHistorySample(901_000L, 79, null, null),
-            BatteryHistorySample(1_201_000L, 78, null, null)
+            BatteryHistorySample(301_000L, 80, null, null),
+            BatteryHistorySample(601_000L, 80, null, null),
+            BatteryHistorySample(901_000L, 70, null, null),
+            BatteryHistorySample(1_201_000L, 79, null, null),
+            BatteryHistorySample(1_501_000L, 79, null, null),
+            BatteryHistorySample(1_801_000L, 79, null, null)
         )
         val result = analyzeBatteryDrain(noisy)!!
         assertEquals(2.4, result.ratePercentPerHour, 0.001)
