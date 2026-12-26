@@ -58,4 +58,57 @@ class DeviceSnapshotTest {
         assertEquals(CpuTimes(100, 20, 48, 58), parseCpuStatLine("cpu 100 20 30 50 5 6 7 8"))
         assertNull(parseCpuStatLine("cpu invalid"))
     }
+
+    @Test fun batteryHistoryNeedsThreeSamplesAndFiveMinutes() {
+        val shortHistory = listOf(
+            BatteryHistorySample(0L, 90, -300_000, 3_900),
+            BatteryHistorySample(60_000L, 89, -300_000, 3_890)
+        )
+        assertNull(analyzeBatteryDrain(shortHistory))
+        val tooShort = listOf(
+            BatteryHistorySample(0L, 90, -300_000, 3_900),
+            BatteryHistorySample(60_000L, 89, -300_000, 3_890),
+            BatteryHistorySample(120_000L, 88, -300_000, 3_880)
+        )
+        assertNull(analyzeBatteryDrain(tooShort))
+    }
+
+    @Test fun batteryHistoryCalculatesRateAndFlagsHighDrain() {
+        val history = listOf(
+            BatteryHistorySample(0L, 90, -400_000, 3_900),
+            BatteryHistorySample(300_000L, 89, -420_000, 3_890),
+            BatteryHistorySample(600_000L, 88, -430_000, 3_880)
+        )
+        val result = analyzeBatteryDrain(history)!!
+        assertEquals(12.0, result.ratePercentPerHour, 0.001)
+        assertEquals(BatteryDrainStatus.HIGH_DRAIN, result.status)
+    }
+
+    @Test fun batteryHistoryDoesNotFlagNormalDrainOrCharging() {
+        val normal = listOf(
+            BatteryHistorySample(0L, 80, -100_000, 3_900),
+            BatteryHistorySample(300_000L, 80, -100_000, 3_890),
+            BatteryHistorySample(600_000L, 79, -100_000, 3_880)
+        )
+        assertEquals(BatteryDrainStatus.NORMAL, analyzeBatteryDrain(normal)!!.status)
+        val charging = listOf(
+            BatteryHistorySample(0L, 70, 300_000, 3_800),
+            BatteryHistorySample(300_000L, 71, 300_000, 3_900),
+            BatteryHistorySample(600_000L, 72, 300_000, 4_000)
+        )
+        assertEquals(BatteryDrainStatus.CHARGING, analyzeBatteryDrain(charging)!!.status)
+    }
+
+    @Test fun batteryHistoryRejectsInvalidOrOutOfOrderSamples() {
+        assertNull(analyzeBatteryDrain(listOf(
+            BatteryHistorySample(0L, 80, null, null),
+            BatteryHistorySample(300_000L, 79, null, null),
+            BatteryHistorySample(600_000L, 78, null, null)
+        )))
+        assertNull(analyzeBatteryDrain(listOf(
+            BatteryHistorySample(0L, 80, null, null),
+            BatteryHistorySample(600_000L, 79, null, null),
+            BatteryHistorySample(300_000L, 78, null, null)
+        )))
+    }
 }
