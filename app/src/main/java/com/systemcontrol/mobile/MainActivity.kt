@@ -648,7 +648,7 @@ private fun checkRootAccess(): RootAccessState {
             parseRootIdentity(output, process.exitValue())
         }
     } catch (_: Exception) {
-        RootAccessState.NOT_GRANTED
+        RootAccessState.CHECK_FAILED
     }
 }
 
