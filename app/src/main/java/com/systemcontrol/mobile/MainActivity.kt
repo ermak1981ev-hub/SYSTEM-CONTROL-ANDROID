@@ -851,7 +851,7 @@ private fun runFixedCommand(
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
                         synchronized(output) {
-                            if (output.length < 16_384) output.append(line).append('\n')
+                            if (output.length < maxOutputChars) output.append(line).append('\n')
                         }
                     }
                 }
