@@ -73,7 +73,7 @@ fun buildPerformanceAdvice(
         } else {
             PerformanceAdvice(
                 title = "Недостаточно данных для оценки",
-                description = "Android пока не предоставил показатели, необходимые для рекомендаций.",
+                description = "Недостаточно данных: Android пока не предоставил показатели, необходимые для рекомендаций.",
                 level = AdviceLevel.INFO
             )
         }
