@@ -59,7 +59,9 @@ data class RootDiagnosticReport(
     val buildTags: String?,
     val capabilities: RootCapabilityReport = RootCapabilityReport(emptyList()),
     val systemAndroidVersion: String? = null,
-    val processCount: Int? = null
+    val processCount: Int? = null,
+    val topMemoryProcesses: List<ProcessMemoryEntry> = emptyList(),
+    val totalProcessRssKb: Long? = null
 )
 
 fun parseSelinuxMode(output: String, exitCode: Int): SelinuxMode {
@@ -116,6 +118,17 @@ fun buildRootDiagnosticReport(
         },
         processCount = if (rootState == RootAccessState.GRANTED) {
             parseProcessListCount(processOutput.orEmpty(), processExitCode ?: -1)
+        } else null
+        ,
+        topMemoryProcesses = if (rootState == RootAccessState.GRANTED) {
+            parseProcessMemorySnapshot(processOutput.orEmpty(), processExitCode ?: -1)
+                ?.sortedByDescending { it.residentMemoryKb }
+                ?.take(5)
+                .orEmpty()
+        } else emptyList(),
+        totalProcessRssKb = if (rootState == RootAccessState.GRANTED) {
+            parseProcessMemorySnapshot(processOutput.orEmpty(), processExitCode ?: -1)
+                ?.let(::totalProcessRssKb)
         } else null
     )
 }
