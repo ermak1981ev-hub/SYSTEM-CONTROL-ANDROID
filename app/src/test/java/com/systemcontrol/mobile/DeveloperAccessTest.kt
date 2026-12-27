@@ -21,6 +21,13 @@ class DeveloperAccessTest {
     }
 
     @Test fun developerModeDoesNotImplyRoot() {
-        assertEquals("ROOT не подтверждён", rootStatusLabel(false))
+        assertEquals("ROOT не проверен", rootStatusLabel(RootAccessState.UNKNOWN))
+    }
+
+    @Test fun rootRequiresSuccessfulUidZeroResponse() {
+        assertEquals(RootAccessState.GRANTED, parseRootIdentity("uid=0(root) gid=0(root)", 0))
+        assertEquals(RootAccessState.NOT_GRANTED, parseRootIdentity("uid=2000(shell) gid=2000(shell)", 0))
+        assertEquals(RootAccessState.CHECK_FAILED, parseRootIdentity("", 1))
+        assertEquals(RootAccessState.CHECK_FAILED, parseRootIdentity("uid=2000(shell)", 124))
     }
 }
