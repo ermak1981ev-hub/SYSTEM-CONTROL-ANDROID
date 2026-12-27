@@ -45,7 +45,7 @@ class ProcessInventoryTest {
     }
 
     @Test fun rootReportIncludesTopMemoryProcessesOnlyAfterConfirmedRoot() {
-        val output = "PID USER RSS NAME\\n10 root 100 init\\n11 shell 900 system_server"
+        val output = "PID USER RSS NAME\n10 root 100 init\n11 shell 900 system_server"
         val granted = buildRootDiagnosticReport(
             identityOutput = "uid=0(root)", identityExitCode = 0,
             selinuxOutput = "Enforcing", selinuxExitCode = 0, buildTags = "release-keys",
