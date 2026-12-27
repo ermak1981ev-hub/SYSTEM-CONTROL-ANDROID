@@ -14,9 +14,11 @@ class UsageDiagnosticsTest {
             )
         )
 
-        assertEquals(listOf("com.alpha", "com.beta"), result.map { it.packageName })
-        assertEquals(150_000L, result.first().foregroundTimeMs)
-        assertEquals(300L, result.first().lastUsedTimeMs)
+        assertEquals(listOf("com.beta", "com.alpha"), result.map { it.packageName })
+        assertEquals(180_000L, result.first().foregroundTimeMs)
+        assertEquals(200L, result.first().lastUsedTimeMs)
+        assertEquals(150_000L, result.last().foregroundTimeMs)
+        assertEquals(300L, result.last().lastUsedTimeMs)
     }
 
     @Test fun ignoresInvalidEntriesAndCapsResults() {
