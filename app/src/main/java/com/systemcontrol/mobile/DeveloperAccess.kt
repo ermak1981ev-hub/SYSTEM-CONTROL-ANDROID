@@ -50,3 +50,52 @@ fun rootStatusLabel(state: RootAccessState): String = when (state) {
     RootAccessState.NOT_GRANTED -> "ROOT не предоставлен"
     RootAccessState.CHECK_FAILED -> "Проверка не выполнена"
 }
+
+enum class SelinuxMode { ENFORCING, PERMISSIVE, DISABLED, UNKNOWN }
+
+data class RootDiagnosticReport(
+    val rootState: RootAccessState,
+    val selinuxMode: SelinuxMode,
+    val buildTags: String?
+)
+
+fun parseSelinuxMode(output: String, exitCode: Int): SelinuxMode {
+    if (exitCode != 0) return SelinuxMode.UNKNOWN
+    return when (output.trim().lowercase()) {
+        "enforcing" -> SelinuxMode.ENFORCING
+        "permissive" -> SelinuxMode.PERMISSIVE
+        "disabled" -> SelinuxMode.DISABLED
+        else -> SelinuxMode.UNKNOWN
+    }
+}
+
+fun selinuxModeLabel(mode: SelinuxMode): String = when (mode) {
+    SelinuxMode.ENFORCING -> "Enforcing · защита активна"
+    SelinuxMode.PERMISSIVE -> "Permissive · нарушения регистрируются без блокировки"
+    SelinuxMode.DISABLED -> "Disabled · SELinux отключён"
+    SelinuxMode.UNKNOWN -> "Недоступно"
+}
+
+fun buildTagsLabel(buildTags: String?): String = when {
+    buildTags.isNullOrBlank() -> "Недоступны"
+    "test-keys" in buildTags -> "test-keys · тестовая сборка"
+    "dev-keys" in buildTags -> "dev-keys · сборка разработчика"
+    "release-keys" in buildTags -> "release-keys · релизная сборка"
+    else -> buildTags
+}
+
+fun buildRootDiagnosticReport(
+    identityOutput: String,
+    identityExitCode: Int,
+    selinuxOutput: String?,
+    selinuxExitCode: Int?,
+    buildTags: String?
+): RootDiagnosticReport = RootDiagnosticReport(
+    rootState = parseRootIdentity(identityOutput, identityExitCode),
+    selinuxMode = if (selinuxOutput != null && selinuxExitCode != null) {
+        parseSelinuxMode(selinuxOutput, selinuxExitCode)
+    } else {
+        SelinuxMode.UNKNOWN
+    },
+    buildTags = buildTags?.takeIf { it.isNotBlank() }
+)
