@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
 private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>, onRefresh: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val developerAccess = remember { mutableStateOf(readDeveloperAccess(context)) }
     val cleanupFiles = remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
     val selectedCleanupUris = remember { mutableStateOf<Set<String>>(emptySet()) }
     val cleanupMessage = remember { mutableStateOf("Выберите папку, которую нужно проверить.") }
@@ -513,6 +514,30 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                         BatteryHistoryCard(history)
                     }
                     AppSection.TOOLS -> {
+                        Text("РАСШИРЕННЫЕ ВОЗМОЖНОСТИ ANDROID", color = Turquoise,
+                            style = MaterialTheme.typography.titleMedium)
+                        val access = developerAccess.value
+                        MetricCard("РЕЖИМ РАЗРАБОТЧИКА",
+                            developerOptionsLabel(access.developerOptionsEnabled),
+                            "Дополнительные системные параметры Android",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ОТЛАДКА ПО USB",
+                            debuggingLabel(access.usbDebuggingEnabled),
+                            "Состояние считывается без изменения настроек",
+                            Modifier.fillMaxWidth())
+                        MetricCard("БЕСПРОВОДНАЯ ОТЛАДКА",
+                            wirelessDebuggingLabel(access.wirelessDebuggingEnabled),
+                            "Если прошивка не предоставляет этот параметр, будет показано «Недоступно»",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ROOT-ДОСТУП", rootStatusLabel(false),
+                            "Режим разработчика и USB-отладка не означают наличие ROOT. Проверка привилегий будет отдельной.",
+                            Modifier.fillMaxWidth())
+                        Button(onClick = { developerAccess.value = readDeveloperAccess(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
+                        ) { Text("Обновить сведения о режиме разработчика") }
+                        Text("Приложение только читает эти параметры. Оно не включает режим разработчика, USB-отладку или беспроводную отладку самостоятельно.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
                         MetricCard("УСТРОЙСТВО", "${data.manufacturer} ${data.model}",
                             "Версия Android ${data.androidVersion} · SDK ${data.sdkInt}",
                             Modifier.fillMaxWidth())
@@ -590,6 +615,24 @@ private fun MetricCard(title: String, value: String, detail: String, modifier: M
     }
 }
 
+
+
+private fun readDeveloperAccess(context: Context): DeveloperAccessSnapshot {
+    val resolver = context.contentResolver
+    val developerOptions = try {
+        Settings.Global.getInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+    } catch (_: Exception) { false }
+    val usbDebugging = try {
+        Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0) == 1
+    } catch (_: Exception) { false }
+    val wirelessDebugging = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        try {
+            val value = Settings.Global.getInt(resolver, "adb_wifi_enabled", -1)
+            when (value) { 1 -> true; 0 -> false; else -> null }
+        } catch (_: Exception) { null }
+    } else null
+    return DeveloperAccessSnapshot(developerOptions, usbDebugging, wirelessDebugging)
+}
 
 private fun scanCleanupTree(context: Context, treeUri: Uri): List<CleanupFile> {
     val root = DocumentFile.fromTreeUri(context, treeUri) ?: return emptyList()
