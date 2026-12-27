@@ -71,4 +71,14 @@ class DeveloperAccessTest {
         assertEquals(null, report.buildTags)
     }
 
+    @Test fun diagnosticLabelsExplainBuildAndSelinuxStates() {
+        assertEquals("Enforcing · защита активна", selinuxModeLabel(SelinuxMode.ENFORCING))
+        assertEquals("Permissive · нарушения регистрируются без блокировки", selinuxModeLabel(SelinuxMode.PERMISSIVE))
+        assertEquals("Disabled · SELinux отключён", selinuxModeLabel(SelinuxMode.DISABLED))
+        assertEquals("Недоступно", selinuxModeLabel(SelinuxMode.UNKNOWN))
+        assertEquals("release-keys · релизная сборка", buildTagsLabel("release-keys"))
+        assertEquals("test-keys · тестовая сборка", buildTagsLabel("test-keys"))
+        assertEquals("Недоступны", buildTagsLabel(null))
+    }
+
 }
