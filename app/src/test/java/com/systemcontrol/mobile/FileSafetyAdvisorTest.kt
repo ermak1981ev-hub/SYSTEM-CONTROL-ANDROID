@@ -32,6 +32,14 @@ class FileSafetyAdvisorTest {
     }
 
     @Test
+    fun everySafetyLevelHasAPlainRussianLabel() {
+        assertEquals("Можно рассмотреть", fileSafetyLevelTitle(FileSafetyLevel.CANDIDATE))
+        assertEquals("Нужна проверка", fileSafetyLevelTitle(FileSafetyLevel.REVIEW))
+        assertEquals("Не удалять", fileSafetyLevelTitle(FileSafetyLevel.PROTECTED))
+        assertEquals("Назначение неизвестно", fileSafetyLevelTitle(FileSafetyLevel.UNKNOWN))
+    }
+
+    @Test
     fun unknownFilesAreTreatedAsUnknownAndProtected() {
         val advice = analyzeFileSafety(CleanupFile("mystery.xyz", "content://unknown", 500L, false, 10L))
         assertEquals(FileSafetyLevel.UNKNOWN, advice.level)
