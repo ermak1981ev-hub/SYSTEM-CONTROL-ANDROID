@@ -26,7 +26,7 @@ fun analyzeFileSafety(file: CleanupFile): FileSafetyAdvice {
         "zip", "rar", "7z", "tar", "gz", "ab" -> FileSafetyAdvice(
             level = FileSafetyLevel.REVIEW,
             purpose = "Архив. Внутри могут находиться документы, фотографии или резервная копия данных.",
-            deletionConsequence = "Удаление уничтожит сам архив. Если это единственная резервная копия, восстановить её содержимое может быть невозможно.",
+            deletionConsequence = "Удаление уничтожит сам архив. Если это единственная резервная копия, данные могут быть потеряны без возможности восстановления.",
             recommendation = "Сначала проверьте содержимое архива и наличие другой копии. Не включать в автоматическую очистку."
         )
         "bak", "backup", "old" -> FileSafetyAdvice(
