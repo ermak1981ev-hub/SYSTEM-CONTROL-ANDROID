@@ -207,6 +207,9 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
     val developerAccess = remember { mutableStateOf(readDeveloperAccess(context)) }
     val rootReport = remember { mutableStateOf(RootDiagnosticReport(RootAccessState.UNKNOWN, SelinuxMode.UNKNOWN, Build.TAGS)) }
     val rootCheckRunning = remember { mutableStateOf(false) }
+    val processCpuUsage = remember { mutableStateOf<List<ProcessCpuUsage>?>(null) }
+    val processCpuMessage = remember { mutableStateOf("Нагрузка отдельных процессов ещё не измерялась.") }
+    val processCpuRunning = remember { mutableStateOf(false) }
     val usageAccessGranted = remember { mutableStateOf(hasUsageStatsAccess(context)) }
     val appUsage = remember { mutableStateOf<List<AppUsageSummary>?>(null) }
     val usageLoading = remember { mutableStateOf(false) }
@@ -636,6 +639,63 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                                 )
                             }
                         }
+                        Text("ТЕКУЩАЯ НАГРУЗКА ПРОЦЕССОРА ПО ПРОЦЕССАМ", color = Turquoise,
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(processCpuMessage.value, color = Muted,
+                            style = MaterialTheme.typography.bodySmall)
+                        processCpuUsage.value?.forEach { process ->
+                            MetricCard(
+                                process.name,
+                                String.format(java.util.Locale.US, "%.1f%%", process.cpuPercent),
+                                "PID ${process.pid} · процент от одного логического ядра",
+                                Modifier.fillMaxWidth()
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (!processCpuRunning.value &&
+                                    rootReport.value.rootState == RootAccessState.GRANTED
+                                ) {
+                                    processCpuRunning.value = true
+                                    processCpuMessage.value = "Снимаем два системных измерения…"
+                                    scope.launch {
+                                        val before = withContext(Dispatchers.IO) { readProcessCpuSnapshot() }
+                                        if (before == null) {
+                                            processCpuUsage.value = null
+                                            processCpuMessage.value = "Не удалось прочитать счётчики процессов. Проверьте доступ ROOT."
+                                        } else {
+                                            kotlinx.coroutines.delay(1_200L)
+                                            val after = withContext(Dispatchers.IO) { readProcessCpuSnapshot() }
+                                            val measured = if (after != null) {
+                                                calculateProcessCpuUsage(
+                                                    before, after,
+                                                    Runtime.getRuntime().availableProcessors()
+                                                ).take(8)
+                                            } else emptyList()
+                                            processCpuUsage.value = measured
+                                            processCpuMessage.value = when {
+                                                after == null -> "Второй снимок недоступен. Повторите измерение."
+                                                measured.isEmpty() -> "За интервал не обнаружена измеримая нагрузка либо процессы недоступны для чтения."
+                                                else -> "Измерено за 1,2 секунды. Показаны до 8 наиболее активных процессов."
+                                            }
+                                        }
+                                        processCpuRunning.value = false
+                                    }
+                                }
+                            },
+                            enabled = !processCpuRunning.value &&
+                                rootReport.value.rootState == RootAccessState.GRANTED,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
+                        ) {
+                            Text(if (processCpuRunning.value) "Измеряем нагрузку…" else "Измерить нагрузку процессов")
+                        }
+                        if (rootReport.value.rootState != RootAccessState.GRANTED) {
+                            Text("Для этого измерения требуется подтверждённый ROOT-доступ. Без него Android ограничивает чтение статистики чужих процессов.",
+                                color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("Процент рассчитан по двум снимкам системных счётчиков. Это кратковременная нагрузка, а не доказательство расхода батареи.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
                         Text("ПРОВЕРЕННЫЕ ВОЗМОЖНОСТИ ROOT", color = Turquoise,
                             style = MaterialTheme.typography.titleMedium)
                         rootReport.value.capabilities.items.forEach { capability ->
@@ -775,7 +835,12 @@ private fun MetricCard(title: String, value: String, detail: String, modifier: M
 
 private data class FixedCommandResult(val output: String, val exitCode: Int)
 
-private fun runFixedCommand(command: List<String>, timeoutMs: Long): FixedCommandResult {
+private fun runFixedCommand(
+    command: List<String>,
+    timeoutMs: Long,
+    maxOutputChars: Int = 16_384
+): FixedCommandResult {
+    require(maxOutputChars in 1_024..524_288) { "Output limit must remain bounded" }
     return try {
         val process = ProcessBuilder(command)
             .redirectErrorStream(true)
@@ -848,6 +913,18 @@ private fun readAppUsage(context: Context): List<AppUsageSummary>? {
     } catch (_: Exception) {
         null
     }
+}
+
+private fun readProcessCpuSnapshot(): ProcCpuSnapshot? {
+    // Fixed read-only shell command. Output is capped to 512 KiB and never accepts user input.
+    val command = "cat /proc/stat; for f in /proc/[0-9]*/stat; do cat \"\$f\" 2>/dev/null; done"
+    val result = runFixedCommand(
+        listOf("su", "-c", command),
+        timeoutMs = 7_000L,
+        maxOutputChars = 512 * 1024
+    )
+    if (result.exitCode != 0) return null
+    return parseProcCpuSnapshot(result.output)
 }
 
 private fun checkRootDiagnostics(): RootDiagnosticReport {
