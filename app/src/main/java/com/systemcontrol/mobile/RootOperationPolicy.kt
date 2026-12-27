@@ -48,14 +48,14 @@ fun evaluateRootOperation(
     rootState: RootAccessState,
     userConfirmed: Boolean
 ): RootOperationDecision {
-    if (operation.requiresRoot && rootState != RootAccessState.GRANTED) {
-        return RootOperationDecision.REQUIRES_ROOT
-    }
-
     if (!operation.isImplemented &&
         (operation.risk == RootOperationRisk.HIGH || operation.risk == RootOperationRisk.CRITICAL)
     ) {
         return RootOperationDecision.BLOCKED_UNSUPPORTED
+    }
+
+    if (operation.requiresRoot && rootState != RootAccessState.GRANTED) {
+        return RootOperationDecision.REQUIRES_ROOT
     }
 
     if (operation.isReadOnly) {
