@@ -639,7 +639,7 @@ private fun checkRootAccess(): RootAccessState {
         val process = ProcessBuilder("su", "-c", "id")
             .redirectErrorStream(true)
             .start()
-        val finished = process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+        val finished = process.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)
         if (!finished) {
             process.destroyForcibly()
             RootAccessState.CHECK_FAILED
@@ -655,11 +655,19 @@ private fun checkRootAccess(): RootAccessState {
 private fun readDeveloperAccess(context: Context): DeveloperAccessSnapshot {
     val resolver = context.contentResolver
     val developerOptions = try {
-        Settings.Global.getInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
-    } catch (_: Exception) { false }
+        when (Settings.Global.getInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, -1)) {
+            1 -> true
+            0 -> false
+            else -> null
+        }
+    } catch (_: Exception) { null }
     val usbDebugging = try {
-        Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0) == 1
-    } catch (_: Exception) { false }
+        when (Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, -1)) {
+            1 -> true
+            0 -> false
+            else -> null
+        }
+    } catch (_: Exception) { null }
     val wirelessDebugging = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         try {
             val value = Settings.Global.getInt(resolver, "adb_wifi_enabled", -1)
