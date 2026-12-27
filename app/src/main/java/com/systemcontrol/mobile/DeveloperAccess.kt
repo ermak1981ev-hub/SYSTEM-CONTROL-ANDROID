@@ -107,7 +107,7 @@ fun buildRootDiagnosticReport(
         buildTags = buildTags?.takeIf { it.isNotBlank() },
         capabilities = buildRootCapabilityReport(rootState, selinuxMode, propertyOutput, propertyExitCode),
         systemAndroidVersion = propertyOutput?.trim()?.takeIf {
-            propertyExitCode == 0 && it.isNotEmpty()
+            rootState == RootAccessState.GRANTED && propertyExitCode == 0 && it.isNotEmpty()
         }
     )
 }
