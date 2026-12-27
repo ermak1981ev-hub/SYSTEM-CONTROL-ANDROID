@@ -37,6 +37,15 @@ class RootOperationPolicyTest {
         assertEquals(RootOperationDecision.BLOCKED_UNSUPPORTED, decision)
     }
 
+    @Test fun criticalSystemChangesStayBlockedEvenWhenRootIsUnavailable() {
+        val decision = evaluateRootOperation(
+            RootOperation.CHANGE_SELINUX_POLICY,
+            RootAccessState.NOT_GRANTED,
+            userConfirmed = false
+        )
+        assertEquals(RootOperationDecision.BLOCKED_UNSUPPORTED, decision)
+    }
+
     @Test fun rootDependentOperationDoesNotRunWithoutConfirmedRoot() {
         val denied = evaluateRootOperation(
             RootOperation.READ_PRIVILEGED_PROCESS_DETAILS,
