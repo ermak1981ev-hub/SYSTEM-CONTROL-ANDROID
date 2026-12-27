@@ -382,6 +382,42 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                         Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(
                             containerColor = Panel, contentColor = Turquoise
                         )) { Text("Обновить сведения о памяти") }
+                        selectedFileInfo.value?.let { file ->
+                            val advice = analyzeFileSafety(file)
+                            AlertDialog(
+                                onDismissRequest = { selectedFileInfo.value = null },
+                                title = { Text(file.name) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("ОЦЕНКА: ${fileSafetyLevelTitle(advice.level)}",
+                                            color = when (advice.level) {
+                                                FileSafetyLevel.CANDIDATE -> Turquoise
+                                                FileSafetyLevel.REVIEW -> Color(0xFFFFC45C)
+                                                FileSafetyLevel.PROTECTED -> Color(0xFFFF7777)
+                                                FileSafetyLevel.UNKNOWN -> Muted
+                                            },
+                                            style = MaterialTheme.typography.titleSmall)
+                                        Text("Размер: ${formatBytes(file.sizeBytes ?: 0L)}")
+                                        val modified = if (file.lastModifiedMs > 0L) {
+                                            java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+                                                .format(java.util.Date(file.lastModifiedMs))
+                                        } else "Дата недоступна"
+                                        Text("Изменён: $modified")
+                                        Text("Предполагаемое назначение", style = MaterialTheme.typography.titleSmall)
+                                        Text(advice.purpose)
+                                        Text("Что будет при удалении", style = MaterialTheme.typography.titleSmall)
+                                        Text(advice.deletionConsequence)
+                                        Text("Рекомендация", style = MaterialTheme.typography.titleSmall)
+                                        Text(advice.recommendation, color = Turquoise)
+                                        Text("Оценка сделана по имени и расширению. Это предварительная подсказка, а не гарантия назначения файла.",
+                                            color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { selectedFileInfo.value = null }) { Text("Понятно") }
+                                }
+                            )
+                        }
                         if (showDeleteConfirmation.value) {
                             AlertDialog(
                                 onDismissRequest = { showDeleteConfirmation.value = false },
