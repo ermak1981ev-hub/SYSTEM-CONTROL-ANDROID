@@ -56,3 +56,10 @@ fun analyzeFileSafety(file: CleanupFile): FileSafetyAdvice {
         )
     }
 }
+
+fun fileSafetyLevelTitle(level: FileSafetyLevel): String = when (level) {
+    FileSafetyLevel.CANDIDATE -> "Можно рассмотреть"
+    FileSafetyLevel.REVIEW -> "Нужна проверка"
+    FileSafetyLevel.PROTECTED -> "Не удалять"
+    FileSafetyLevel.UNKNOWN -> "Назначение неизвестно"
+}
