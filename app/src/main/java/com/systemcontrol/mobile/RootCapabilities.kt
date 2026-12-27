@@ -4,7 +4,8 @@ enum class RootCapability {
     PRIVILEGED_SHELL,
     SELINUX_STATUS,
     SYSTEM_PROPERTY_READ,
-    PROCESS_LIST_READ
+    PROCESS_LIST_READ,
+    PROCESS_MEMORY_READ
 }
 
 enum class RootCapabilityState {
@@ -32,6 +33,7 @@ fun rootCapabilityLabel(capability: RootCapability): String = when (capability) 
     RootCapability.SELINUX_STATUS -> "Чтение статуса SELinux"
     RootCapability.SYSTEM_PROPERTY_READ -> "Чтение системных свойств"
     RootCapability.PROCESS_LIST_READ -> "Чтение списка процессов"
+    RootCapability.PROCESS_MEMORY_READ -> "Анализ памяти процессов"
 }
 
 fun rootCapabilityStateLabel(state: RootCapabilityState): String = when (state) {
@@ -113,6 +115,22 @@ fun buildRootCapabilityReport(
                     RootCapabilityState.AVAILABLE -> "Список процессов получен через подтверждённый root-сеанс."
                     RootCapabilityState.UNAVAILABLE -> "Список процессов получить не удалось."
                     RootCapabilityState.NOT_CHECKED -> "Проверка не выполнялась без подтверждённого root."
+                }
+            ),
+            RootCapabilityStatus(
+                RootCapability.PROCESS_MEMORY_READ,
+                when {
+                    rootState == RootAccessState.NOT_GRANTED -> RootCapabilityState.UNAVAILABLE
+                    rootState != RootAccessState.GRANTED -> RootCapabilityState.NOT_CHECKED
+                    parseProcessMemorySnapshot(processOutput.orEmpty(), processExitCode ?: -1) != null ->
+                        RootCapabilityState.AVAILABLE
+                    else -> RootCapabilityState.UNAVAILABLE
+                },
+                when {
+                    rootState != RootAccessState.GRANTED -> "Анализ не выполнялся без подтверждённого root."
+                    parseProcessMemorySnapshot(processOutput.orEmpty(), processExitCode ?: -1) != null ->
+                        "RSS прочитан по заголовку ps; значения показаны в KiB."
+                    else -> "В выводе ps нет достоверных столбцов PID, RSS и NAME."
                 }
             )
         )
