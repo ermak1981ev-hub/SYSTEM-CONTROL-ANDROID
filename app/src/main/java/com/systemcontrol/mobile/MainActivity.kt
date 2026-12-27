@@ -689,14 +689,34 @@ private fun runFixedCommand(command: List<String>, timeoutMs: Long): FixedComman
         val process = ProcessBuilder(command)
             .redirectErrorStream(true)
             .start()
+        val output = StringBuilder()
+        val reader = Thread {
+            try {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) {
+                            if (output.length < 16_384) output.append(line).append('\n')
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Process termination may close the stream while it is being read.
+            }
+        }.apply {
+            name = "system-control-command-reader"
+            isDaemon = true
+            start()
+        }
         val finished = process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
         if (!finished) {
             process.destroyForcibly()
             process.waitFor()
+            reader.join(500L)
             FixedCommandResult("", 124)
         } else {
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            FixedCommandResult(output, process.exitValue())
+            reader.join(500L)
+            val captured = synchronized(output) { output.toString() }
+            FixedCommandResult(captured, process.exitValue())
         }
     } catch (_: Exception) {
         FixedCommandResult("", 127)
