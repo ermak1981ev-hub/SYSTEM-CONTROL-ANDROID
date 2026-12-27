@@ -202,7 +202,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val developerAccess = remember { mutableStateOf(readDeveloperAccess(context)) }
-    val rootAccess = remember { mutableStateOf(RootAccessState.UNKNOWN) }
+    val rootReport = remember { mutableStateOf(RootDiagnosticReport(RootAccessState.UNKNOWN, SelinuxMode.UNKNOWN, Build.TAGS)) }
     val rootCheckRunning = remember { mutableStateOf(false) }
     val cleanupFiles = remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
     val selectedCleanupUris = remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -531,15 +531,21 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             wirelessDebuggingLabel(access.wirelessDebuggingEnabled),
                             "Если прошивка не предоставляет этот параметр, будет показано «Недоступно»",
                             Modifier.fillMaxWidth())
-                        MetricCard("ROOT-ДОСТУП", rootStatusLabel(rootAccess.value),
+                        MetricCard("ROOT-ДОСТУП", rootStatusLabel(rootReport.value.rootState),
                             "ROOT подтверждается только ответом uid=0 от su. Наличие режима разработчика не считается ROOT.",
+                            Modifier.fillMaxWidth())
+                        MetricCard("SELINUX", selinuxModeLabel(rootReport.value.selinuxMode),
+                            "Текущий режим системной политики безопасности. Приложение его не изменяет.",
+                            Modifier.fillMaxWidth())
+                        MetricCard("ТИП СИСТЕМНОЙ СБОРКИ", buildTagsLabel(rootReport.value.buildTags),
+                            "Build tags являются справочной информацией и сами по себе не подтверждают ROOT.",
                             Modifier.fillMaxWidth())
                         Button(
                             onClick = {
                                 if (!rootCheckRunning.value) {
                                     rootCheckRunning.value = true
                                     scope.launch {
-                                        rootAccess.value = withContext(Dispatchers.IO) { checkRootAccess() }
+                                        rootReport.value = withContext(Dispatchers.IO) { checkRootDiagnostics() }
                                         rootCheckRunning.value = false
                                     }
                                 }
@@ -648,22 +654,39 @@ private fun MetricCard(title: String, value: String, detail: String, modifier: M
 
 
 
-private fun checkRootAccess(): RootAccessState {
+private data class FixedCommandResult(val output: String, val exitCode: Int)
+
+private fun runFixedCommand(command: List<String>, timeoutMs: Long): FixedCommandResult {
     return try {
-        val process = ProcessBuilder("su", "-c", "id")
+        val process = ProcessBuilder(command)
             .redirectErrorStream(true)
             .start()
-        val finished = process.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)
+        val finished = process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
         if (!finished) {
             process.destroyForcibly()
-            RootAccessState.CHECK_FAILED
+            process.waitFor()
+            FixedCommandResult("", 124)
         } else {
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            parseRootIdentity(output, process.exitValue())
+            FixedCommandResult(output, process.exitValue())
         }
     } catch (_: Exception) {
-        RootAccessState.CHECK_FAILED
+        FixedCommandResult("", 127)
     }
+}
+
+private fun checkRootDiagnostics(): RootDiagnosticReport {
+    // The only privileged command is a fixed, read-only identity query.
+    val identity = runFixedCommand(listOf("su", "-c", "id"), 15_000L)
+    // getenforce is a read-only Android utility and does not require changing policy.
+    val selinux = runFixedCommand(listOf("getenforce"), 3_000L)
+    return buildRootDiagnosticReport(
+        identityOutput = identity.output,
+        identityExitCode = identity.exitCode,
+        selinuxOutput = selinux.output,
+        selinuxExitCode = selinux.exitCode,
+        buildTags = Build.TAGS
+    )
 }
 
 private fun readDeveloperAccess(context: Context): DeveloperAccessSnapshot {
