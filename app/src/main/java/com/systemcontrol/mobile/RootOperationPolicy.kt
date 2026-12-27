@@ -48,18 +48,21 @@ fun evaluateRootOperation(
     rootState: RootAccessState,
     userConfirmed: Boolean
 ): RootOperationDecision {
-    if (!operation.isImplemented) {
-        return if (operation.isReadOnly && operation.requiresRoot &&
-            rootState != RootAccessState.GRANTED
-        ) RootOperationDecision.REQUIRES_ROOT else RootOperationDecision.BLOCKED_UNSUPPORTED
-    }
-
     if (operation.requiresRoot && rootState != RootAccessState.GRANTED) {
         return RootOperationDecision.REQUIRES_ROOT
     }
 
-    if (operation.isReadOnly) return RootOperationDecision.ALLOWED_READ_ONLY
+    if (operation.isReadOnly) {
+        return if (operation.isImplemented) {
+            RootOperationDecision.ALLOWED_READ_ONLY
+        } else {
+            RootOperationDecision.BLOCKED_UNSUPPORTED
+        }
+    }
+
     if (!userConfirmed) return RootOperationDecision.REQUIRES_CONFIRMATION
+    // Confirmation is only one gate. A separate implementation and safety
+    // review are still required before any modifying command can exist.
     return RootOperationDecision.REQUIRES_REVIEW
 }
 
