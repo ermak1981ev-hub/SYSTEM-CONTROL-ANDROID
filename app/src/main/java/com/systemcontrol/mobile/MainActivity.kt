@@ -512,6 +512,8 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                                 }
                             }
                         }
+                        Text("Время на экране показывает активность приложения, но не является прямым измерением расхода батареи. Фоновые службы и системные процессы анализируются отдельно.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
                         Text("Проверяем нагрузку и подсказываем безопасные способы ускорить телефон.",
                             color = Muted, style = MaterialTheme.typography.bodyMedium)
                         MetricCard("ЗАГРУЗКА ПРОЦЕССОРА",
