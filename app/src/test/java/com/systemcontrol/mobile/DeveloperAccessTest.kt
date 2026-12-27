@@ -9,6 +9,11 @@ class DeveloperAccessTest {
         assertEquals("Выключен", developerOptionsLabel(false))
     }
 
+    @Test fun unavailableDeveloperSettingsAreNotReportedAsDisabled() {
+        assertEquals("Недоступно", developerOptionsLabel(null))
+        assertEquals("Недоступно", debuggingLabel(null))
+    }
+
     @Test fun usbDebuggingIsReportedSeparately() {
         assertEquals("Включена", debuggingLabel(true))
         assertEquals("Выключена", debuggingLabel(false))
@@ -26,6 +31,8 @@ class DeveloperAccessTest {
 
     @Test fun rootRequiresSuccessfulUidZeroResponse() {
         assertEquals(RootAccessState.GRANTED, parseRootIdentity("uid=0(root) gid=0(root)", 0))
+        assertEquals(RootAccessState.GRANTED, parseRootIdentity("prefix uid=0(root) gid=0(root)", 0))
+        assertEquals(RootAccessState.NOT_GRANTED, parseRootIdentity("uid=1000(app) gid=1000(app)", 0))
         assertEquals(RootAccessState.NOT_GRANTED, parseRootIdentity("uid=2000(shell) gid=2000(shell)", 0))
         assertEquals(RootAccessState.CHECK_FAILED, parseRootIdentity("", 1))
         assertEquals(RootAccessState.CHECK_FAILED, parseRootIdentity("uid=2000(shell)", 124))
