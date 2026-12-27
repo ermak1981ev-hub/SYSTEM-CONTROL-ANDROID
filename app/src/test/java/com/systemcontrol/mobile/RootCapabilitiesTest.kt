@@ -64,6 +64,22 @@ class RootCapabilitiesTest {
         assertEquals(2, parseProcessListCount(sample, 0))
         assertEquals(null, parseProcessListCount(sample, 1))
         assertEquals(null, parseProcessListCount("", 0))
+        assertEquals(null, parseProcessListCount("ps: inaccessible", 0))
+    }
+
+    @Test fun processCountIsIncludedOnlyAfterRootAndSuccessfulProcessRead() {
+        val report = buildRootDiagnosticReport(
+            identityOutput = "uid=0(root)",
+            identityExitCode = 0,
+            selinuxOutput = "Enforcing",
+            selinuxExitCode = 0,
+            buildTags = "release-keys",
+            processOutput = "USER PID PPID NAME\nroot 1 0 init",
+            processExitCode = 0
+        )
+        assertEquals(1, report.processCount)
+        assertEquals(RootCapabilityState.AVAILABLE,
+            report.capabilities.stateOf(RootCapability.PROCESS_LIST_READ))
     }
 
     @Test fun capabilityLabelsExplainReadOnlyScope() {
