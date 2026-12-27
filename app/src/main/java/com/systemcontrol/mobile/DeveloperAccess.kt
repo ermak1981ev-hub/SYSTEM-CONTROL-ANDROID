@@ -37,7 +37,7 @@ enum class RootAccessState { UNKNOWN, GRANTED, NOT_GRANTED, CHECK_FAILED }
 /** Only a successful command that explicitly reports uid=0 confirms root. */
 fun parseRootIdentity(output: String, exitCode: Int): RootAccessState {
     if (exitCode != 0) return RootAccessState.CHECK_FAILED
-    return if (Regex("""(?:^|\\s)uid=0(?:\\(|\\s|$)""").containsMatchIn(output)) {
+    return if (Regex("""(?:^|\s)uid=0(?:\(|\s|$)""").containsMatchIn(output)) {
         RootAccessState.GRANTED
     } else {
         RootAccessState.NOT_GRANTED
