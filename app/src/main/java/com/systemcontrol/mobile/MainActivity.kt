@@ -540,6 +540,21 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                         MetricCard("ТИП СИСТЕМНОЙ СБОРКИ", buildTagsLabel(rootReport.value.buildTags),
                             "Build tags являются справочной информацией и сами по себе не подтверждают ROOT.",
                             Modifier.fillMaxWidth())
+                        rootReport.value.systemAndroidVersion?.let { version ->
+                            MetricCard("ВЕРСИЯ ANDROID ИЗ ROOT-СЕАНСА", version,
+                                "Свойство ro.build.version.release прочитано отдельной командой su.",
+                                Modifier.fillMaxWidth())
+                        }
+                        Text("ПРОВЕРЕННЫЕ ВОЗМОЖНОСТИ ROOT", color = Turquoise,
+                            style = MaterialTheme.typography.titleMedium)
+                        rootReport.value.capabilities.items.forEach { capability ->
+                            MetricCard(
+                                rootCapabilityLabel(capability.capability),
+                                rootCapabilityStateLabel(capability.state),
+                                capability.detail,
+                                Modifier.fillMaxWidth()
+                            )
+                        }
                         Button(
                             onClick = {
                                 if (!rootCheckRunning.value) {
@@ -676,16 +691,22 @@ private fun runFixedCommand(command: List<String>, timeoutMs: Long): FixedComman
 }
 
 private fun checkRootDiagnostics(): RootDiagnosticReport {
-    // The only privileged command is a fixed, read-only identity query.
+    // Fixed read-only commands only. No user-supplied shell text is accepted.
     val identity = runFixedCommand(listOf("su", "-c", "id"), 15_000L)
-    // getenforce is a read-only Android utility and does not require changing policy.
     val selinux = runFixedCommand(listOf("getenforce"), 3_000L)
+    val property = if (parseRootIdentity(identity.output, identity.exitCode) == RootAccessState.GRANTED) {
+        runFixedCommand(listOf("su", "-c", "getprop", "ro.build.version.release"), 3_000L)
+    } else {
+        FixedCommandResult("", 127)
+    }
     return buildRootDiagnosticReport(
         identityOutput = identity.output,
         identityExitCode = identity.exitCode,
         selinuxOutput = selinux.output,
         selinuxExitCode = selinux.exitCode,
-        buildTags = Build.TAGS
+        buildTags = Build.TAGS,
+        propertyOutput = property.output,
+        propertyExitCode = property.exitCode
     )
 }
 
