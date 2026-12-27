@@ -66,6 +66,14 @@ fun evaluateRootOperation(
     return RootOperationDecision.REQUIRES_REVIEW
 }
 
+fun rootOperationLabel(operation: RootOperation): String = when (operation) {
+    RootOperation.READ_SYSTEM_DIAGNOSTICS -> "Системная диагностика"
+    RootOperation.READ_PRIVILEGED_PROCESS_DETAILS -> "Подробности системных процессов"
+    RootOperation.CLEAR_APPLICATION_CACHE -> "Очистка кэша приложений"
+    RootOperation.DELETE_SYSTEM_FILE -> "Удаление системных файлов"
+    RootOperation.CHANGE_SELINUX_POLICY -> "Изменение политики SELinux"
+}
+
 fun rootOperationRiskLabel(risk: RootOperationRisk): String = when (risk) {
     RootOperationRisk.LOW -> "Низкий"
     RootOperationRisk.MEDIUM -> "Средний"
