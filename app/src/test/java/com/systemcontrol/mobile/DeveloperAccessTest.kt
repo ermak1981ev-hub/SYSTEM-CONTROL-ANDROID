@@ -71,6 +71,21 @@ class DeveloperAccessTest {
         assertEquals(null, report.buildTags)
     }
 
+    @Test fun systemPropertyIsNotExposedWithoutConfirmedRoot() {
+        val report = buildRootDiagnosticReport(
+            identityOutput = "uid=2000(shell)",
+            identityExitCode = 0,
+            selinuxOutput = "Enforcing",
+            selinuxExitCode = 0,
+            buildTags = "release-keys",
+            propertyOutput = "15",
+            propertyExitCode = 0
+        )
+        assertEquals(null, report.systemAndroidVersion)
+        assertEquals(RootCapabilityState.UNAVAILABLE,
+            report.capabilities.stateOf(RootCapability.SYSTEM_PROPERTY_READ))
+    }
+
     @Test fun diagnosticLabelsExplainBuildAndSelinuxStates() {
         assertEquals("Enforcing · защита активна", selinuxModeLabel(SelinuxMode.ENFORCING))
         assertEquals("Permissive · нарушения регистрируются без блокировки", selinuxModeLabel(SelinuxMode.PERMISSIVE))
