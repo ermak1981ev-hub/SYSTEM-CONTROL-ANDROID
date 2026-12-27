@@ -118,8 +118,7 @@ fun buildRootDiagnosticReport(
         },
         processCount = if (rootState == RootAccessState.GRANTED) {
             parseProcessListCount(processOutput.orEmpty(), processExitCode ?: -1)
-        } else null
-        ,
+        } else null,
         topMemoryProcesses = if (rootState == RootAccessState.GRANTED) {
             parseProcessMemorySnapshot(processOutput.orEmpty(), processExitCode ?: -1)
                 ?.sortedByDescending { it.residentMemoryKb }
