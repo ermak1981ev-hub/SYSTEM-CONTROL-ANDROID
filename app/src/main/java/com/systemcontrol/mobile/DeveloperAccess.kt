@@ -58,7 +58,8 @@ data class RootDiagnosticReport(
     val selinuxMode: SelinuxMode,
     val buildTags: String?,
     val capabilities: RootCapabilityReport = RootCapabilityReport(emptyList()),
-    val systemAndroidVersion: String? = null
+    val systemAndroidVersion: String? = null,
+    val processCount: Int? = null
 )
 
 fun parseSelinuxMode(output: String, exitCode: Int): SelinuxMode {
@@ -93,7 +94,9 @@ fun buildRootDiagnosticReport(
     selinuxExitCode: Int?,
     buildTags: String?,
     propertyOutput: String? = null,
-    propertyExitCode: Int? = null
+    propertyExitCode: Int? = null,
+    processOutput: String? = null,
+    processExitCode: Int? = null
 ): RootDiagnosticReport {
     val rootState = parseRootIdentity(identityOutput, identityExitCode)
     val selinuxMode = if (selinuxOutput != null && selinuxExitCode != null) {
@@ -105,9 +108,14 @@ fun buildRootDiagnosticReport(
         rootState = rootState,
         selinuxMode = selinuxMode,
         buildTags = buildTags?.takeIf { it.isNotBlank() },
-        capabilities = buildRootCapabilityReport(rootState, selinuxMode, propertyOutput, propertyExitCode),
+        capabilities = buildRootCapabilityReport(
+            rootState, selinuxMode, propertyOutput, propertyExitCode, processOutput, processExitCode
+        ),
         systemAndroidVersion = propertyOutput?.trim()?.takeIf {
             rootState == RootAccessState.GRANTED && propertyExitCode == 0 && it.isNotEmpty()
-        }
+        },
+        processCount = if (rootState == RootAccessState.GRANTED) {
+            parseProcessListCount(processOutput.orEmpty(), processExitCode ?: -1)
+        } else null
     )
 }
