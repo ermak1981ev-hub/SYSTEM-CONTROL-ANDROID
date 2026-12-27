@@ -5,16 +5,22 @@ package com.systemcontrol.mobile
  * A null wireless debugging value means the setting is not exposed by this OS build.
  */
 data class DeveloperAccessSnapshot(
-    val developerOptionsEnabled: Boolean,
-    val usbDebuggingEnabled: Boolean,
+    val developerOptionsEnabled: Boolean?,
+    val usbDebuggingEnabled: Boolean?,
     val wirelessDebuggingEnabled: Boolean?
 )
 
-fun developerOptionsLabel(enabled: Boolean): String =
-    if (enabled) "Включён" else "Выключен"
+fun developerOptionsLabel(enabled: Boolean?): String = when (enabled) {
+    true -> "Включён"
+    false -> "Выключен"
+    null -> "Недоступно"
+}
 
-fun debuggingLabel(enabled: Boolean): String =
-    if (enabled) "Включена" else "Выключена"
+fun debuggingLabel(enabled: Boolean?): String = when (enabled) {
+    true -> "Включена"
+    false -> "Выключена"
+    null -> "Недоступно"
+}
 
 fun wirelessDebuggingLabel(enabled: Boolean?): String = when (enabled) {
     true -> "Включена"
