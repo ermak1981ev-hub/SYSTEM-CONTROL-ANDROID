@@ -202,6 +202,8 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val developerAccess = remember { mutableStateOf(readDeveloperAccess(context)) }
+    val rootAccess = remember { mutableStateOf(RootAccessState.UNKNOWN) }
+    val rootCheckRunning = remember { mutableStateOf(false) }
     val cleanupFiles = remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
     val selectedCleanupUris = remember { mutableStateOf<Set<String>>(emptySet()) }
     val cleanupMessage = remember { mutableStateOf("Выберите папку, которую нужно проверить.") }
@@ -529,9 +531,23 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             wirelessDebuggingLabel(access.wirelessDebuggingEnabled),
                             "Если прошивка не предоставляет этот параметр, будет показано «Недоступно»",
                             Modifier.fillMaxWidth())
-                        MetricCard("ROOT-ДОСТУП", rootStatusLabel(false),
-                            "Режим разработчика и USB-отладка не означают наличие ROOT. Проверка привилегий будет отдельной.",
+                        MetricCard("ROOT-ДОСТУП", rootStatusLabel(rootAccess.value),
+                            "ROOT подтверждается только ответом uid=0 от su. Наличие режима разработчика не считается ROOT.",
                             Modifier.fillMaxWidth())
+                        Button(
+                            onClick = {
+                                if (!rootCheckRunning.value) {
+                                    rootCheckRunning.value = true
+                                    scope.launch {
+                                        rootAccess.value = withContext(Dispatchers.IO) { checkRootAccess() }
+                                        rootCheckRunning.value = false
+                                    }
+                                }
+                            },
+                            enabled = !rootCheckRunning.value,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Turquoise)
+                        ) { Text(if (rootCheckRunning.value) "Проверяем ROOT…" else "Проверить ROOT-доступ") }
                         Button(onClick = { developerAccess.value = readDeveloperAccess(context) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
@@ -616,6 +632,25 @@ private fun MetricCard(title: String, value: String, detail: String, modifier: M
 }
 
 
+
+
+private fun checkRootAccess(): RootAccessState {
+    return try {
+        val process = ProcessBuilder("su", "-c", "id")
+            .redirectErrorStream(true)
+            .start()
+        val finished = process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            RootAccessState.CHECK_FAILED
+        } else {
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            parseRootIdentity(output, process.exitValue())
+        }
+    } catch (_: Exception) {
+        RootAccessState.NOT_GRANTED
+    }
+}
 
 private fun readDeveloperAccess(context: Context): DeveloperAccessSnapshot {
     val resolver = context.contentResolver
