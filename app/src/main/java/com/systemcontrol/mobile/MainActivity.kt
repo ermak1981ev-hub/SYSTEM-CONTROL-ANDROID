@@ -555,6 +555,19 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                                 Modifier.fillMaxWidth()
                             )
                         }
+                        Text("КАТАЛОГ ROOT-ОПЕРАЦИЙ", color = Turquoise,
+                            style = MaterialTheme.typography.titleMedium)
+                        Text("Здесь перечислены возможные направления обслуживания. Не реализованные операции заблокированы и не выполняют команды на устройстве.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
+                        RootOperation.entries.forEach { operation ->
+                            MetricCard(
+                                rootOperationLabel(operation),
+                                if (operation.isImplemented) "Реализована · только чтение"
+                                else "Не реализована · выполнение заблокировано",
+                                "Риск: ${rootOperationRiskLabel(operation.risk)}. ${operation.description}",
+                                Modifier.fillMaxWidth()
+                            )
+                        }
                         Button(
                             onClick = {
                                 if (!rootCheckRunning.value) {
