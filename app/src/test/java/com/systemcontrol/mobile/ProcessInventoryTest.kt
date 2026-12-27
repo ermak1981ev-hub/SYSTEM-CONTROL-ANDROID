@@ -44,6 +44,25 @@ class ProcessInventoryTest {
         assertNull(parseProcessMemorySnapshot("PID RSS NAME\n10 100 init", 1))
     }
 
+    @Test fun rootReportIncludesTopMemoryProcessesOnlyAfterConfirmedRoot() {
+        val output = "PID USER RSS NAME\\n10 root 100 init\\n11 shell 900 system_server"
+        val granted = buildRootDiagnosticReport(
+            identityOutput = "uid=0(root)", identityExitCode = 0,
+            selinuxOutput = "Enforcing", selinuxExitCode = 0, buildTags = "release-keys",
+            processOutput = output, processExitCode = 0
+        )
+        val denied = buildRootDiagnosticReport(
+            identityOutput = "uid=2000(shell)", identityExitCode = 0,
+            selinuxOutput = "Enforcing", selinuxExitCode = 0, buildTags = "release-keys",
+            processOutput = output, processExitCode = 0
+        )
+
+        assertEquals(listOf("system_server", "init"), granted.topMemoryProcesses.map { it.name })
+        assertEquals(1000L, granted.totalProcessRssKb)
+        assertEquals(emptyList<ProcessMemoryEntry>(), denied.topMemoryProcesses)
+        assertEquals(null, denied.totalProcessRssKb)
+    }
+
     @Test fun processMemoryTotalUsesLongArithmetic() {
         val entries = listOf(
             ProcessMemoryEntry(1, "one", Int.MAX_VALUE),
