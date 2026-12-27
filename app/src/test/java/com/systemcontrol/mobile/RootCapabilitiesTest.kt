@@ -55,6 +55,17 @@ class RootCapabilitiesTest {
         assertEquals(RootCapabilityState.UNAVAILABLE, failed.stateOf(RootCapability.SYSTEM_PROPERTY_READ))
     }
 
+    @Test fun processListParserCountsRowsAndRejectsFailedCommands() {
+        val sample = """
+            USER PID PPID VSZ RSS WCHAN ADDR S NAME
+            root 1 0 1234 456 0 0 S init
+            u0_a123 1420 1 2345 678 0 0 S com.example.app
+        """.trimIndent()
+        assertEquals(2, parseProcessListCount(sample, 0))
+        assertEquals(null, parseProcessListCount(sample, 1))
+        assertEquals(null, parseProcessListCount("", 0))
+    }
+
     @Test fun capabilityLabelsExplainReadOnlyScope() {
         assertEquals("Доступно", rootCapabilityStateLabel(RootCapabilityState.AVAILABLE))
         assertEquals("Недоступно", rootCapabilityStateLabel(RootCapabilityState.UNAVAILABLE))
