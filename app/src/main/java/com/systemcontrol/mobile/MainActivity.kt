@@ -551,6 +551,24 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             "Количество строк процессов из read-only команды ps -A. Список процессов не изменяется.",
                             Modifier.fillMaxWidth()
                         )
+                        MetricCard(
+                            "ПАМЯТЬ ПРОЦЕССОВ",
+                            rootReport.value.totalProcessRssKb?.let { formatBytes(it * 1024L) } ?: "Недоступно",
+                            "Суммарный RSS только для распознанных строк ps. Это снимок, а не полное потребление RAM системой.",
+                            Modifier.fillMaxWidth()
+                        )
+                        if (rootReport.value.topMemoryProcesses.isNotEmpty()) {
+                            Text("ПРОЦЕССЫ С НАИБОЛЬШИМ RSS", color = Turquoise,
+                                style = MaterialTheme.typography.titleMedium)
+                            rootReport.value.topMemoryProcesses.forEach { process ->
+                                MetricCard(
+                                    process.name,
+                                    formatBytes(process.residentMemoryKb.toLong() * 1024L),
+                                    "PID ${process.pid} · RSS ${process.residentMemoryKb} KiB",
+                                    Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                         Text("ПРОВЕРЕННЫЕ ВОЗМОЖНОСТИ ROOT", color = Turquoise,
                             style = MaterialTheme.typography.titleMedium)
                         rootReport.value.capabilities.items.forEach { capability ->
