@@ -659,27 +659,33 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                                     processCpuRunning.value = true
                                     processCpuMessage.value = "Снимаем два системных измерения…"
                                     scope.launch {
-                                        val before = withContext(Dispatchers.IO) { readProcessCpuSnapshot() }
-                                        if (before == null) {
-                                            processCpuUsage.value = null
-                                            processCpuMessage.value = "Не удалось прочитать счётчики процессов. Проверьте доступ ROOT."
-                                        } else {
-                                            kotlinx.coroutines.delay(1_200L)
-                                            val after = withContext(Dispatchers.IO) { readProcessCpuSnapshot() }
-                                            val measured = if (after != null) {
-                                                calculateProcessCpuUsage(
-                                                    before, after,
-                                                    Runtime.getRuntime().availableProcessors()
-                                                ).take(8)
-                                            } else emptyList()
-                                            processCpuUsage.value = measured
-                                            processCpuMessage.value = when {
-                                                after == null -> "Второй снимок недоступен. Повторите измерение."
-                                                measured.isEmpty() -> "За интервал не обнаружена измеримая нагрузка либо процессы недоступны для чтения."
-                                                else -> "Измерено за 1,2 секунды. Показаны до 8 наиболее активных процессов."
+                                        try {
+                                            val before = withContext(Dispatchers.IO) { readProcessCpuSnapshot() }
+                                            if (before == null) {
+                                                processCpuUsage.value = null
+                                                processCpuMessage.value = "Не удалось прочитать счётчики процессов. Проверьте доступ ROOT."
+                                            } else {
+                                                kotlinx.coroutines.delay(1_200L)
+                                                val after = withContext(Dispatchers.IO) { readProcessCpuSnapshot() }
+                                                val measured = if (after != null) {
+                                                    calculateProcessCpuUsage(
+                                                        before, after,
+                                                        Runtime.getRuntime().availableProcessors()
+                                                    ).take(8)
+                                                } else emptyList()
+                                                processCpuUsage.value = measured
+                                                processCpuMessage.value = when {
+                                                    after == null -> "Второй снимок недоступен. Повторите измерение."
+                                                    measured.isEmpty() -> "За интервал не обнаружена измеримая нагрузка либо процессы недоступны для чтения."
+                                                    else -> "Измерено за 1,2 секунды. Показаны до 8 наиболее активных процессов."
+                                                }
                                             }
+                                        } catch (_: Exception) {
+                                            processCpuUsage.value = null
+                                            processCpuMessage.value = "Измерение прервано. Повторите проверку."
+                                        } finally {
+                                            processCpuRunning.value = false
                                         }
-                                        processCpuRunning.value = false
                                     }
                                 }
                             },
@@ -851,7 +857,10 @@ private fun runFixedCommand(
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
                         synchronized(output) {
-                            if (output.length < maxOutputChars) output.append(line).append('\n')
+                            val remaining = maxOutputChars - output.length
+                            if (remaining > 0) {
+                                output.append((line + '\n').take(remaining))
+                            }
                         }
                     }
                 }
