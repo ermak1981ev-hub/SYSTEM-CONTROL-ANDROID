@@ -3,7 +3,8 @@ package com.systemcontrol.mobile
 enum class RootCapability {
     PRIVILEGED_SHELL,
     SELINUX_STATUS,
-    SYSTEM_PROPERTY_READ
+    SYSTEM_PROPERTY_READ,
+    PROCESS_LIST_READ
 }
 
 enum class RootCapabilityState {
@@ -30,6 +31,7 @@ fun rootCapabilityLabel(capability: RootCapability): String = when (capability) 
     RootCapability.PRIVILEGED_SHELL -> "Привилегированная оболочка"
     RootCapability.SELINUX_STATUS -> "Чтение статуса SELinux"
     RootCapability.SYSTEM_PROPERTY_READ -> "Чтение системных свойств"
+    RootCapability.PROCESS_LIST_READ -> "Чтение списка процессов"
 }
 
 fun rootCapabilityStateLabel(state: RootCapabilityState): String = when (state) {
@@ -47,7 +49,9 @@ fun buildRootCapabilityReport(
     rootState: RootAccessState,
     selinuxMode: SelinuxMode,
     propertyOutput: String?,
-    propertyExitCode: Int?
+    propertyExitCode: Int?,
+    processOutput: String? = null,
+    processExitCode: Int? = null
 ): RootCapabilityReport {
     val rootCapabilityState = when (rootState) {
         RootAccessState.GRANTED -> RootCapabilityState.AVAILABLE
@@ -63,6 +67,13 @@ fun buildRootCapabilityReport(
         rootState == RootAccessState.NOT_GRANTED -> RootCapabilityState.UNAVAILABLE
         rootState != RootAccessState.GRANTED -> RootCapabilityState.NOT_CHECKED
         propertyExitCode == 0 && !propertyOutput.isNullOrBlank() -> RootCapabilityState.AVAILABLE
+        else -> RootCapabilityState.UNAVAILABLE
+    }
+    val processCapabilityState = when {
+        rootState == RootAccessState.NOT_GRANTED -> RootCapabilityState.UNAVAILABLE
+        rootState != RootAccessState.GRANTED -> RootCapabilityState.NOT_CHECKED
+        parseProcessListCount(processOutput.orEmpty(), processExitCode ?: -1) != null ->
+            RootCapabilityState.AVAILABLE
         else -> RootCapabilityState.UNAVAILABLE
     }
 
@@ -95,6 +106,41 @@ fun buildRootCapabilityReport(
                     RootCapabilityState.NOT_CHECKED -> "Проверка свойства не выполнялась без подтверждённого root."
                 }
             )
+,
+            RootCapabilityStatus(
+                RootCapability.PROCESS_LIST_READ,
+                processCapabilityState,
+                when (processCapabilityState) {
+                    RootCapabilityState.AVAILABLE -> "Список процессов получен через подтверждённый root-сеанс."
+                    RootCapabilityState.UNAVAILABLE -> "Список процессов получить не удалось."
+                    RootCapabilityState.NOT_CHECKED -> "Проверка не выполнялась без подтверждённого root."
+                }
+            )
         )
     )
+}
+
+/**
+ * Counts process rows from the fixed read-only "ps -A" command.
+ * The parser accepts common Android USER/PID and PID-first layouts.
+ */
+fun parseProcessListCount(output: String, exitCode: Int): Int? {
+    if (exitCode != 0) return null
+    val lines = output.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+    if (lines.isEmpty()) return null
+    val headerIndex = lines.indexOfFirst { line ->
+        val columns = line.split(Regex("\\s+"))
+        columns.any { it.equals("PID", ignoreCase = true) } &&
+            (columns.any { it.equals("USER", ignoreCase = true) } ||
+                columns.any { it.equals("PPID", ignoreCase = true) })
+    }
+    val rows = if (headerIndex >= 0) lines.drop(headerIndex + 1) else lines
+    val count = rows.count { line ->
+        val columns = line.split(Regex("\\s+"))
+        columns.size >= 2 && (
+            columns[1].toIntOrNull() != null ||
+                columns[0].toIntOrNull() != null
+            )
+    }
+    return count
 }
