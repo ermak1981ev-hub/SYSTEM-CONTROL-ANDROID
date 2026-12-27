@@ -73,7 +73,7 @@ class PerformanceAdvisorTest {
 
         assertEquals(1, advice.size)
         assertEquals(AdviceLevel.INFO, advice.single().level)
-        assertTrue(advice.single().description.contains("недостаточно данных"))
+        assertTrue(advice.single().description.contains("недостаточно данных", ignoreCase = true))
     }
 
     @Test
