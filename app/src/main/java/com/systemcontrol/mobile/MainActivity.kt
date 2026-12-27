@@ -695,7 +695,7 @@ private fun checkRootDiagnostics(): RootDiagnosticReport {
     val identity = runFixedCommand(listOf("su", "-c", "id"), 15_000L)
     val selinux = runFixedCommand(listOf("getenforce"), 3_000L)
     val property = if (parseRootIdentity(identity.output, identity.exitCode) == RootAccessState.GRANTED) {
-        runFixedCommand(listOf("su", "-c", "getprop", "ro.build.version.release"), 3_000L)
+        runFixedCommand(listOf("su", "-c", "getprop ro.build.version.release"), 3_000L)
     } else {
         FixedCommandResult("", 127)
     }
