@@ -1,0 +1,64 @@
+package com.systemcontrol.mobile
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RootCapabilitiesTest {
+    @Test fun confirmedRootEnablesOnlyVerifiedReadOnlyCapabilities() {
+        val report = buildRootCapabilityReport(
+            rootState = RootAccessState.GRANTED,
+            selinuxMode = SelinuxMode.ENFORCING,
+            propertyOutput = "15",
+            propertyExitCode = 0
+        )
+
+        assertEquals(RootCapabilityState.AVAILABLE, report.stateOf(RootCapability.PRIVILEGED_SHELL))
+        assertEquals(RootCapabilityState.AVAILABLE, report.stateOf(RootCapability.SELINUX_STATUS))
+        assertEquals(RootCapabilityState.AVAILABLE, report.stateOf(RootCapability.SYSTEM_PROPERTY_READ))
+    }
+
+    @Test fun missingRootNeverClaimsPrivilegedCapabilities() {
+        val report = buildRootCapabilityReport(
+            rootState = RootAccessState.NOT_GRANTED,
+            selinuxMode = SelinuxMode.ENFORCING,
+            propertyOutput = "",
+            propertyExitCode = 127
+        )
+
+        assertEquals(RootCapabilityState.UNAVAILABLE, report.stateOf(RootCapability.PRIVILEGED_SHELL))
+        assertEquals(RootCapabilityState.AVAILABLE, report.stateOf(RootCapability.SELINUX_STATUS))
+        assertEquals(RootCapabilityState.UNAVAILABLE, report.stateOf(RootCapability.SYSTEM_PROPERTY_READ))
+    }
+
+    @Test fun failedChecksRemainNotCheckedInsteadOfBeingReportedAsUnavailable() {
+        val report = buildRootCapabilityReport(
+            rootState = RootAccessState.CHECK_FAILED,
+            selinuxMode = SelinuxMode.UNKNOWN,
+            propertyOutput = null,
+            propertyExitCode = null
+        )
+
+        assertEquals(RootCapabilityState.NOT_CHECKED, report.stateOf(RootCapability.PRIVILEGED_SHELL))
+        assertEquals(RootCapabilityState.NOT_CHECKED, report.stateOf(RootCapability.SELINUX_STATUS))
+        assertEquals(RootCapabilityState.NOT_CHECKED, report.stateOf(RootCapability.SYSTEM_PROPERTY_READ))
+    }
+
+    @Test fun propertyReadRequiresSuccessfulNonBlankResponse() {
+        val empty = buildRootCapabilityReport(
+            RootAccessState.GRANTED, SelinuxMode.UNKNOWN, "  ", 0
+        )
+        val failed = buildRootCapabilityReport(
+            RootAccessState.GRANTED, SelinuxMode.UNKNOWN, "15", 1
+        )
+
+        assertEquals(RootCapabilityState.UNAVAILABLE, empty.stateOf(RootCapability.SYSTEM_PROPERTY_READ))
+        assertEquals(RootCapabilityState.UNAVAILABLE, failed.stateOf(RootCapability.SYSTEM_PROPERTY_READ))
+    }
+
+    @Test fun capabilityLabelsExplainReadOnlyScope() {
+        assertEquals("Доступно", rootCapabilityStateLabel(RootCapabilityState.AVAILABLE))
+        assertEquals("Недоступно", rootCapabilityStateLabel(RootCapabilityState.UNAVAILABLE))
+        assertEquals("Не проверено", rootCapabilityStateLabel(RootCapabilityState.NOT_CHECKED))
+        assertEquals("Чтение системных свойств", rootCapabilityLabel(RootCapability.SYSTEM_PROPERTY_READ))
+    }
+}
