@@ -52,6 +52,12 @@ fun evaluateRootOperation(
         return RootOperationDecision.REQUIRES_ROOT
     }
 
+    if (!operation.isImplemented &&
+        (operation.risk == RootOperationRisk.HIGH || operation.risk == RootOperationRisk.CRITICAL)
+    ) {
+        return RootOperationDecision.BLOCKED_UNSUPPORTED
+    }
+
     if (operation.isReadOnly) {
         return if (operation.isImplemented) {
             RootOperationDecision.ALLOWED_READ_ONLY
