@@ -56,7 +56,9 @@ enum class SelinuxMode { ENFORCING, PERMISSIVE, DISABLED, UNKNOWN }
 data class RootDiagnosticReport(
     val rootState: RootAccessState,
     val selinuxMode: SelinuxMode,
-    val buildTags: String?
+    val buildTags: String?,
+    val capabilities: RootCapabilityReport = RootCapabilityReport(emptyList()),
+    val systemAndroidVersion: String? = null
 )
 
 fun parseSelinuxMode(output: String, exitCode: Int): SelinuxMode {
@@ -89,13 +91,23 @@ fun buildRootDiagnosticReport(
     identityExitCode: Int,
     selinuxOutput: String?,
     selinuxExitCode: Int?,
-    buildTags: String?
-): RootDiagnosticReport = RootDiagnosticReport(
-    rootState = parseRootIdentity(identityOutput, identityExitCode),
-    selinuxMode = if (selinuxOutput != null && selinuxExitCode != null) {
+    buildTags: String?,
+    propertyOutput: String? = null,
+    propertyExitCode: Int? = null
+): RootDiagnosticReport {
+    val rootState = parseRootIdentity(identityOutput, identityExitCode)
+    val selinuxMode = if (selinuxOutput != null && selinuxExitCode != null) {
         parseSelinuxMode(selinuxOutput, selinuxExitCode)
     } else {
         SelinuxMode.UNKNOWN
-    },
-    buildTags = buildTags?.takeIf { it.isNotBlank() }
-)
+    }
+    return RootDiagnosticReport(
+        rootState = rootState,
+        selinuxMode = selinuxMode,
+        buildTags = buildTags?.takeIf { it.isNotBlank() },
+        capabilities = buildRootCapabilityReport(rootState, selinuxMode, propertyOutput, propertyExitCode),
+        systemAndroidVersion = propertyOutput?.trim()?.takeIf {
+            propertyExitCode == 0 && it.isNotEmpty()
+        }
+    )
+}
