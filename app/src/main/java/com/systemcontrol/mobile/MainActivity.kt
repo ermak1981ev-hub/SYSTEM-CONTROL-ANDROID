@@ -27,6 +27,7 @@ import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
@@ -204,6 +205,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
     val selectedCleanupUris = remember { mutableStateOf<Set<String>>(emptySet()) }
     val cleanupMessage = remember { mutableStateOf("Выберите папку, которую нужно проверить.") }
     val showDeleteConfirmation = remember { mutableStateOf(false) }
+    val selectedFileInfo = remember { mutableStateOf<CleanupFile?>(null) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
         if (treeUri != null) {
             try {
@@ -329,7 +331,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             candidates.groupBy { cleanupCategory(it.name) }.forEach { (category, files) ->
                                 Text(category.title, color = Turquoise, style = MaterialTheme.typography.titleMedium)
                                 files.forEach { file ->
-                                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(10.dp),
+                                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).clickable { selectedFileInfo.value = file }.padding(10.dp),
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Checkbox(
