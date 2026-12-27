@@ -502,7 +502,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                                     color = Turquoise, style = MaterialTheme.typography.titleSmall)
                                 appUsage.value!!.forEach { item ->
                                     MetricCard(
-                                        item.packageName,
+                                        resolveAppLabel(context, item.packageName),
                                         formatUsageDuration(item.foregroundTimeMs),
                                         "Последняя активность: " +
                                             if (item.lastUsedTimeMs > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.lastUsedTimeMs))
@@ -809,6 +809,16 @@ private fun runFixedCommand(command: List<String>, timeoutMs: Long): FixedComman
         }
     } catch (_: Exception) {
         FixedCommandResult("", 127)
+    }
+}
+
+private fun resolveAppLabel(context: Context, packageName: String): String {
+    return try {
+        val applicationInfo = context.packageManager.getApplicationInfo(packageName, 0)
+        context.packageManager.getApplicationLabel(applicationInfo).toString()
+            .takeIf { it.isNotBlank() } ?: packageName
+    } catch (_: Exception) {
+        packageName
     }
 }
 
