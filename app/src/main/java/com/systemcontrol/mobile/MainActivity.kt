@@ -21,6 +21,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StatFs
+import android.os.storage.StorageManager
 import android.os.SystemClock
 import java.io.File
 import androidx.activity.ComponentActivity
@@ -446,7 +447,7 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                         Button(
                             onClick = {
                                 val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                    Settings.ACTION_MANAGE_STORAGE
+                                    StorageManager.ACTION_MANAGE_STORAGE
                                 } else {
                                     Settings.ACTION_SETTINGS
                                 }
