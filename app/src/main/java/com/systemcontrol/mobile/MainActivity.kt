@@ -545,6 +545,12 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                                 "Свойство ro.build.version.release прочитано отдельной командой su.",
                                 Modifier.fillMaxWidth())
                         }
+                        MetricCard(
+                            "ЗАПУЩЕННЫЕ ПРОЦЕССЫ",
+                            rootReport.value.processCount?.toString() ?: "Недоступно",
+                            "Количество строк процессов из read-only команды ps -A. Список процессов не изменяется.",
+                            Modifier.fillMaxWidth()
+                        )
                         Text("ПРОВЕРЕННЫЕ ВОЗМОЖНОСТИ ROOT", color = Turquoise,
                             style = MaterialTheme.typography.titleMedium)
                         rootReport.value.capabilities.items.forEach { capability ->
@@ -727,8 +733,14 @@ private fun checkRootDiagnostics(): RootDiagnosticReport {
     // Fixed read-only commands only. No user-supplied shell text is accepted.
     val identity = runFixedCommand(listOf("su", "-c", "id"), 15_000L)
     val selinux = runFixedCommand(listOf("getenforce"), 3_000L)
-    val property = if (parseRootIdentity(identity.output, identity.exitCode) == RootAccessState.GRANTED) {
+    val rootGranted = parseRootIdentity(identity.output, identity.exitCode) == RootAccessState.GRANTED
+    val property = if (rootGranted) {
         runFixedCommand(listOf("su", "-c", "getprop ro.build.version.release"), 3_000L)
+    } else {
+        FixedCommandResult("", 127)
+    }
+    val processes = if (rootGranted) {
+        runFixedCommand(listOf("su", "-c", "ps -A"), 5_000L)
     } else {
         FixedCommandResult("", 127)
     }
@@ -739,7 +751,9 @@ private fun checkRootDiagnostics(): RootDiagnosticReport {
         selinuxExitCode = selinux.exitCode,
         buildTags = Build.TAGS,
         propertyOutput = property.output,
-        propertyExitCode = property.exitCode
+        propertyExitCode = property.exitCode,
+        processOutput = processes.output,
+        processExitCode = processes.exitCode
     )
 }
 
