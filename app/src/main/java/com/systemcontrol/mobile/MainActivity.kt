@@ -1,6 +1,8 @@
 package com.systemcontrol.mobile
 
 import android.app.ActivityManager
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.Context
@@ -23,6 +25,7 @@ import android.os.Bundle
 import android.os.StatFs
 import android.os.storage.StorageManager
 import android.os.SystemClock
+import android.os.Process
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -204,6 +207,9 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
     val developerAccess = remember { mutableStateOf(readDeveloperAccess(context)) }
     val rootReport = remember { mutableStateOf(RootDiagnosticReport(RootAccessState.UNKNOWN, SelinuxMode.UNKNOWN, Build.TAGS)) }
     val rootCheckRunning = remember { mutableStateOf(false) }
+    val usageAccessGranted = remember { mutableStateOf(hasUsageStatsAccess(context)) }
+    val appUsage = remember { mutableStateOf<List<AppUsageSummary>?>(null) }
+    val usageLoading = remember { mutableStateOf(false) }
     val cleanupFiles = remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
     val selectedCleanupUris = remember { mutableStateOf<Set<String>>(emptySet()) }
     val cleanupMessage = remember { mutableStateOf("Выберите папку, которую нужно проверить.") }
@@ -447,6 +453,65 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                         }
                     }
                     AppSection.BOOST -> {
+                        Text("АНАЛИЗ ИСПОЛЬЗОВАНИЯ ПРИЛОЖЕНИЙ", color = Turquoise,
+                            style = MaterialTheme.typography.titleMedium)
+                        MetricCard(
+                            "ДОСТУП К СТАТИСТИКЕ",
+                            if (usageAccessGranted.value) "Разрешён" else "Не предоставлен",
+                            "Android требует отдельного разрешения Usage Access. Приложение только читает статистику.",
+                            Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { openSystemSettings(context, Settings.ACTION_USAGE_ACCESS_SETTINGS) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Turquoise)
+                        ) { Text("Открыть доступ к статистике использования") }
+                        Button(
+                            onClick = {
+                                if (!usageLoading.value) {
+                                    usageLoading.value = true
+                                    scope.launch {
+                                        val granted = withContext(Dispatchers.IO) { hasUsageStatsAccess(context) }
+                                        usageAccessGranted.value = granted
+                                        appUsage.value = if (granted) {
+                                            withContext(Dispatchers.IO) { readAppUsage(context) }
+                                        } else null
+                                        usageLoading.value = false
+                                    }
+                                }
+                            },
+                            enabled = !usageLoading.value,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
+                        ) { Text(if (usageLoading.value) "Считываем…" else "Проверить доступ и обновить статистику") }
+                        when {
+                            !usageAccessGranted.value -> Text(
+                                "После выдачи разрешения вернитесь сюда и нажмите «Проверить доступ и обновить статистику».",
+                                color = Muted, style = MaterialTheme.typography.bodySmall
+                            )
+                            appUsage.value == null -> Text(
+                                "Статистика ещё не загружена. Нажмите кнопку обновления.",
+                                color = Muted, style = MaterialTheme.typography.bodySmall
+                            )
+                            appUsage.value!!.isEmpty() -> Text(
+                                "За последние сутки статистика использования приложений не найдена.",
+                                color = Muted, style = MaterialTheme.typography.bodySmall
+                            )
+                            else -> {
+                                Text("НАИБОЛЕЕ ИСПОЛЬЗУЕМЫЕ ПРИЛОЖЕНИЯ · 24 ЧАСА",
+                                    color = Turquoise, style = MaterialTheme.typography.titleSmall)
+                                appUsage.value!!.forEach { item ->
+                                    MetricCard(
+                                        item.packageName,
+                                        formatUsageDuration(item.foregroundTimeMs),
+                                        "Последняя активность: " +
+                                            if (item.lastUsedTimeMs > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.lastUsedTimeMs))
+                                            else "Недоступно",
+                                        Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
                         Text("Проверяем нагрузку и подсказываем безопасные способы ускорить телефон.",
                             color = Muted, style = MaterialTheme.typography.bodyMedium)
                         MetricCard("ЗАГРУЗКА ПРОЦЕССОРА",
@@ -744,6 +809,32 @@ private fun runFixedCommand(command: List<String>, timeoutMs: Long): FixedComman
         }
     } catch (_: Exception) {
         FixedCommandResult("", 127)
+    }
+}
+
+private fun hasUsageStatsAccess(context: Context): Boolean = try {
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+    appOps.checkOpNoThrow(
+        AppOpsManager.OPSTR_GET_USAGE_STATS,
+        Process.myUid(),
+        context.packageName
+    ) == AppOpsManager.MODE_ALLOWED
+} catch (_: Exception) {
+    false
+}
+
+private fun readAppUsage(context: Context): List<AppUsageSummary>? {
+    if (!hasUsageStatsAccess(context)) return null
+    return try {
+        val now = System.currentTimeMillis()
+        val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val stats = manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 86_400_000L, now)
+            ?: return emptyList()
+        summarizeAppUsage(stats.map {
+            AppUsageSample(it.packageName, it.totalTimeInForeground, it.lastTimeUsed)
+        })
+    } catch (_: Exception) {
+        null
     }
 }
 
