@@ -552,6 +552,20 @@ private fun Dashboard(data: DeviceSnapshot, history: List<BatteryHistorySample>,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = Navy)
                         ) { Text("Обновить сведения о режиме разработчика") }
+                        Button(onClick = {
+                            try {
+                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                            } catch (_: Exception) {
+                                try {
+                                    context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                                } catch (_: Exception) { }
+                            }
+                        },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Turquoise)
+                        ) { Text("Открыть настройки разработчика") }
+                        Text("USB- и Wi-Fi-отладка здесь только отображаются. Само приложение не является ADB-клиентом и не получает shell-доступ от одного факта включения этих переключателей. Для ADB потребуется отдельное авторизованное подключение к компьютеру или штатная процедура сопряжения Android.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall)
                         Text("Приложение только читает эти параметры. Оно не включает режим разработчика, USB-отладку или беспроводную отладку самостоятельно.",
                             color = Muted, style = MaterialTheme.typography.bodySmall)
                         MetricCard("УСТРОЙСТВО", "${data.manufacturer} ${data.model}",
