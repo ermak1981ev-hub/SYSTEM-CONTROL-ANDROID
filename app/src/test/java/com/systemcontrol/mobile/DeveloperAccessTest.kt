@@ -37,4 +37,38 @@ class DeveloperAccessTest {
         assertEquals(RootAccessState.CHECK_FAILED, parseRootIdentity("", 1))
         assertEquals(RootAccessState.CHECK_FAILED, parseRootIdentity("uid=2000(shell)", 124))
     }
+    @Test fun selinuxModeIsParsedConservatively() {
+        assertEquals(SelinuxMode.ENFORCING, parseSelinuxMode("Enforcing", 0))
+        assertEquals(SelinuxMode.PERMISSIVE, parseSelinuxMode("Permissive", 0))
+        assertEquals(SelinuxMode.DISABLED, parseSelinuxMode("Disabled", 0))
+        assertEquals(SelinuxMode.UNKNOWN, parseSelinuxMode("unknown", 0))
+        assertEquals(SelinuxMode.UNKNOWN, parseSelinuxMode("Enforcing", 1))
+    }
+
+    @Test fun rootDiagnosticDoesNotClaimRootFromBuildTags() {
+        val report = buildRootDiagnosticReport(
+            identityOutput = "uid=2000(shell)",
+            identityExitCode = 0,
+            selinuxOutput = "Enforcing",
+            selinuxExitCode = 0,
+            buildTags = "test-keys"
+        )
+        assertEquals(RootAccessState.NOT_GRANTED, report.rootState)
+        assertEquals(SelinuxMode.ENFORCING, report.selinuxMode)
+        assertEquals("test-keys", report.buildTags)
+    }
+
+    @Test fun rootDiagnosticConfirmsOnlyUidZeroAndKeepsUnavailableSelinuxUnknown() {
+        val report = buildRootDiagnosticReport(
+            identityOutput = "uid=0(root)",
+            identityExitCode = 0,
+            selinuxOutput = "",
+            selinuxExitCode = 127,
+            buildTags = null
+        )
+        assertEquals(RootAccessState.GRANTED, report.rootState)
+        assertEquals(SelinuxMode.UNKNOWN, report.selinuxMode)
+        assertEquals(null, report.buildTags)
+    }
+
 }
