@@ -105,8 +105,7 @@ fun buildRootCapabilityReport(
                     RootCapabilityState.UNAVAILABLE -> "Чтение свойства не подтверждено."
                     RootCapabilityState.NOT_CHECKED -> "Проверка свойства не выполнялась без подтверждённого root."
                 }
-            )
-,
+            ),
             RootCapabilityStatus(
                 RootCapability.PROCESS_LIST_READ,
                 processCapabilityState,
@@ -142,5 +141,5 @@ fun parseProcessListCount(output: String, exitCode: Int): Int? {
                 columns[0].toIntOrNull() != null
             )
     }
-    return count
+    return count.takeIf { headerIndex >= 0 || it > 0 }
 }
